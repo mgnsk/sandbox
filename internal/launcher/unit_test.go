@@ -591,17 +591,24 @@ func TestTokenCommandsPrecedence(t *testing.T) {
 }
 
 // The launcher titles the terminal with the host name and puts the saved
-// title back afterwards - only on a terminal that takes one.
+// title back afterwards - only on a terminal that takes one. Under tmux it
+// names the window as well, and hands it back to automatic naming.
 func TestSetTitle(t *testing.T) {
-	var b strings.Builder
-	restore := setTitle(&b, "project")
-	if got := b.String(); got != "\033[22;0t\033]2;project\033\\" {
-		t.Errorf("set %q", got)
-	}
-	b.Reset()
-	restore()
-	if got := b.String(); got != "\033[23;0t" {
-		t.Errorf("restore %q", got)
+	for _, c := range []struct{ term, set, restore string }{
+		{"foot", "\033[22;0t\033]2;project\033\\", "\033[23;0t"},
+		{"tmux-256color", "\033[22;0t\033]2;project\033\\\033kproject\033\\", "\033[23;0t\033k\033\\"},
+		{"screen-256color", "\033[22;0t\033]2;project\033\\\033kproject\033\\", "\033[23;0t\033k\033\\"},
+	} {
+		var b strings.Builder
+		restore := setTitle(&b, c.term, "project")
+		if got := b.String(); got != c.set {
+			t.Errorf("%s: set %q", c.term, got)
+		}
+		b.Reset()
+		restore()
+		if got := b.String(); got != c.restore {
+			t.Errorf("%s: restore %q", c.term, got)
+		}
 	}
 	f, err := os.CreateTemp(t.TempDir(), "out")
 	if err != nil {
