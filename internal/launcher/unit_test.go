@@ -589,3 +589,26 @@ func TestTokenCommandsPrecedence(t *testing.T) {
 		t.Errorf("normalized %v", h)
 	}
 }
+
+// The launcher titles the terminal with the host name and puts the saved
+// title back afterwards - only on a terminal that takes one.
+func TestSetTitle(t *testing.T) {
+	var b strings.Builder
+	restore := setTitle(&b, "project")
+	if got := b.String(); got != "\033[22;0t\033]2;project\033\\" {
+		t.Errorf("set %q", got)
+	}
+	b.Reset()
+	restore()
+	if got := b.String(); got != "\033[23;0t" {
+		t.Errorf("restore %q", got)
+	}
+	f, err := os.CreateTemp(t.TempDir(), "out")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if titleTerminal(f, "xterm-256color") {
+		t.Error("a file taken for a terminal")
+	}
+}

@@ -157,7 +157,10 @@ what's bound in (`binds`) and your own profile.
   the prompt is `user@project:directory$` where it would be bash's bare
   default - the host name inside is the project's directory name. The
   terminal's title (and under tmux the pane title and window name) is set to
-  that name at every prompt, unless something sets `PROMPT_COMMAND`. Your
+  that name at every prompt, unless something sets `PROMPT_COMMAND`. The
+  launcher also titles the terminal with it when the sandbox starts,
+  whatever command runs (`sandbox claude` included), and puts the previous
+  title back when it exits. Your
   `.bashrc`/`.bash_profile` run after them and can override anything.
 - **Git identity.** That `$HOME` starts without a `~/.gitconfig`, so unless
   your own profile brings one, the distribution's `git.fromHost` (name,
