@@ -160,7 +160,8 @@ what's bound in (`binds`) and your own profile.
   that name at every prompt, unless something sets `PROMPT_COMMAND`. The
   launcher also titles the terminal with it when the sandbox starts,
   whatever command runs (`sandbox claude` included), and puts the previous
-  title back when it exits. Your
+  title back when it exits; under tmux it names the window too, and hands
+  it back to automatic naming on exit. Your
   `.bashrc`/`.bash_profile` run after them and can override anything.
 - **Git identity.** That `$HOME` starts without a `~/.gitconfig`, so unless
   your own profile brings one, the distribution's `git.fromHost` (name,

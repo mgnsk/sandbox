@@ -127,7 +127,7 @@ func run(ctx context.Context, cancel context.CancelCauseFunc, configPath string,
 		notifier = n
 	}
 	if titleTerminal(os.Stdout, os.Getenv("TERM")) {
-		defer setTitle(os.Stdout, hostName(l.project))()
+		defer setTitle(os.Stdout, os.Getenv("TERM"), hostName(l.project))()
 	}
 	return runSandbox(argv, popups, signals, notifier)
 }
