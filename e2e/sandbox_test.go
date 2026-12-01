@@ -264,13 +264,13 @@ func TestBashCompletion(t *testing.T) {
 func TestTerminalTitle(t *testing.T) {
 	p := newProject(t)
 	for term, want := range map[string]string{
-		"xterm-256color": "\033]2;%[1]s\033\\",
-		"tmux-256color":  "\033]2;%[1]s\033\\\033k%[1]s\033\\",
+		"xterm-256color": "\033]2;HOST\033\\",
+		"tmux-256color":  "\033]2;HOST\033\\\033kHOST\033\\",
 		"dumb":           "",
 	} {
 		r := p.run(t, `uname -n; TERM=`+term+` bash -i -c 'eval "$PROMPT_COMMAND"' 2>/dev/null`+"\n", nil).ok(t)
 		host, title, _ := strings.Cut(r.stdout, "\n")
-		if want := fmt.Sprintf(want, host); title != want {
+		if want := strings.ReplaceAll(want, "HOST", host); title != want {
 			t.Errorf("%s: %q, want %q", term, title, want)
 		}
 	}
