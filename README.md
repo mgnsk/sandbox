@@ -155,7 +155,9 @@ what's bound in (`binds`) and your own profile.
   `/etc/profile`, which bash reads before your own files: every interactive
   shell loads bash-completion (also at `/usr/share/bash-completion`), and
   the prompt is `user@project:directory$` where it would be bash's bare
-  default - the host name inside is the project's directory name. Your
+  default - the host name inside is the project's directory name. The
+  terminal's title (and under tmux the pane title and window name) is set to
+  that name at every prompt, unless something sets `PROMPT_COMMAND`. Your
   `.bashrc`/`.bash_profile` run after them and can override anything.
 - **Git identity.** That `$HOME` starts without a `~/.gitconfig`, so unless
   your own profile brings one, the distribution's `git.fromHost` (name,
