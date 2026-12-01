@@ -5,6 +5,21 @@
 if [[ $- == *i* ]] && [ "${PS1-}" = '\s-\v\$ ' ]; then
   PS1='\u@\h:\w\$ '
 fi
+# The terminal's title says the same, set again at every prompt as what ran
+# may have changed it: OSC 2 for a terminal and tmux's pane title (its
+# set-titles shows it), plus the window name under tmux or screen. Only
+# where nothing sets PROMPT_COMMAND already. The host name is a DNS label,
+# nothing a terminal would read as an escape.
+if [[ $- == *i* ]] && [ -z "${PROMPT_COMMAND-}" ]; then
+  case ${TERM-} in
+  tmux* | screen*)
+    PROMPT_COMMAND='printf "\033]2;%s\033\\\\\033k%s\033\\\\" "$HOSTNAME" "$HOSTNAME"'
+    ;;
+  xterm* | rxvt* | alacritty* | foot* | kitty* | wezterm* | ghostty* | st-* | konsole* | gnome* | vte*)
+    PROMPT_COMMAND='printf "\033]2;%s\033\\\\" "$HOSTNAME"'
+    ;;
+  esac
+fi
 if [[ $- == *i* ]] && [ -z "${BASH_COMPLETION_VERSINFO-}" ]; then
   . @bashCompletion@/share/bash-completion/bash_completion
 fi

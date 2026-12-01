@@ -258,6 +258,28 @@ func TestBashCompletion(t *testing.T) {
 	}
 }
 
+// The managed /etc/bashrc titles the terminal - and under tmux the window -
+// with the host name, the project's directory name; not a terminal it
+// doesn't know, nor over a PROMPT_COMMAND of the user's.
+func TestTerminalTitle(t *testing.T) {
+	p := newProject(t)
+	for term, want := range map[string]string{
+		"xterm-256color": "\033]2;HOST\033\\",
+		"tmux-256color":  "\033]2;HOST\033\\\033kHOST\033\\",
+		"dumb":           "",
+	} {
+		r := p.run(t, `uname -n; TERM=`+term+` bash -i -c 'eval "$PROMPT_COMMAND"' 2>/dev/null`+"\n", nil).ok(t)
+		host, title, _ := strings.Cut(r.stdout, "\n")
+		if want := strings.ReplaceAll(want, "HOST", host); title != want {
+			t.Errorf("%s: %q, want %q", term, title, want)
+		}
+	}
+	r := p.run(t, `TERM=xterm PROMPT_COMMAND=mine bash -i -c 'echo "$PROMPT_COMMAND"' 2>/dev/null`+"\n", nil).ok(t)
+	if r.stdout != "mine\n" {
+		t.Errorf("%q", r.stdout)
+	}
+}
+
 func TestStoreAndAgentsMdAreReadOnly(t *testing.T) {
 	p := newProject(t)
 	if r := p.run(t, `echo x > "$(command -v git)"`+"\n", nil); r.code == 0 || !strings.Contains(r.stderr, "Read-only file system") {
