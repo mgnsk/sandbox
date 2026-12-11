@@ -863,7 +863,7 @@ func TestHTTPSProxyGuards(t *testing.T) {
 				t.Errorf("%q %q", inv.pastaOpt("-T"), fields)
 			}
 			env := inv.setenv()
-			if env["SANDBOX_CA_FILE"] != h.runtime+"/sandbox-ca.pem" || name == "github" && env["GH_TOKEN"] != "sandbox-placeholder" {
+			if env["SANDBOX_CA_FILE"] != h.runtime+"/sandbox-ca.pem" || name == "github" && !strings.HasPrefix(env["GH_TOKEN"], "sandbox-placeholder-") {
 				t.Errorf("%v", env)
 			}
 			// The guard's secret is no argument of pasta or bwrap, which any

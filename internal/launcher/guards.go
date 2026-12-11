@@ -3,6 +3,7 @@ package launcher
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -381,7 +382,10 @@ func (g *guards) github(ctx context.Context, a *bwrapArgs, token string) error {
 	}
 	a.setenv("SANDBOX_GH_PROXY", url)
 	// Only so gh considers itself logged in; never a real credential.
-	a.setenv("GH_TOKEN", "sandbox-placeholder")
+	// A new one each start: gh keys its on-disk cache (~/.cache/gh, kept
+	// in the project's home) by Authorization too, and a fixed value would
+	// replay responses cached under another token, or none, for up to 24h.
+	a.setenv("GH_TOKEN", "sandbox-placeholder-"+rand.Text())
 	return nil
 }
 
