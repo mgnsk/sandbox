@@ -205,7 +205,8 @@ nothing else of that machine is.
 else a repo's `.git/` names run sandboxed. Nothing on the host runs git
 against a sandbox-writable repo.
 
-Inside, `GH_TOKEN` is a fixed placeholder, and every process's
+Inside, `GH_TOKEN` is a placeholder (new each start, so gh's cache
+never serves one start's responses to another), and every process's
 `HTTPS_PROXY` is the router (`internal/router`, see "The router" below),
 which chains `CONNECT`s for the GitHub API hosts to gh-api-proxy
 (`internal/ghproxy`). Any `gh` works, wherever it comes from; the sandbox

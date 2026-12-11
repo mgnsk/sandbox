@@ -15,7 +15,7 @@ it's missing, say so rather than installing it.
 
 Whether `gh` is authenticated depends on how the sandbox was started:
 
-- `$GH_TOKEN` is `sandbox-placeholder`: a token command is set, so a host
+- `$GH_TOKEN` starts with `sandbox-placeholder`: a token command is set, so a host
   proxy adds the real token to API requests and gates writes behind a
   popup. A hook may reject HTTP clients against GitHub.
 - `$GH_TOKEN` is unset: no token command, so no proxy and no token. `gh`
