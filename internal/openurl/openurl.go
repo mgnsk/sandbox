@@ -158,9 +158,9 @@ func (g *Guard) confirm(rawURL string, who peer.Peer) popup.Answer {
 		ask = popup.Ask
 	}
 	return ask(popup.Request{Name: "open-url-guard", Session: who.Session, Text: "Open in the host's browser?\n\n" +
-		"  host:     " + popup.Clean(u.Hostname()) + "\n" +
-		who.Lines(displayLimit) + "\n" +
-		rawURL + "\n\n"})
+		"  host:     " + popup.Clean(u.Host) + "\n\n" +
+		rawURL + "\n\n" +
+		who.Lines(displayLimit)})
 }
 
 // xdgOpen hands a validated URL to the host's xdg-open, from PATH (which the

@@ -137,10 +137,26 @@ func TestReadsAreForwardedWithTheRealToken(t *testing.T) {
 // here never gets there.
 func TestUpgradesAndMethodOverridesAreNotForwarded(t *testing.T) {
 	w := newWorld(t)
+	w.proxy.DropQuery = []string{"key"}
 	c, _, _ := w.https(t)
 	resp, body := do(t, c, "GET", "https://api.example/ok/user", nil, "Connection", "Upgrade", "Upgrade", "websocket")
 	w.refused(t, resp, body, 501, "protocol upgrades aren't forwarded")
-	if resp, _ := do(t, c, "GET", "https://api.example/ok/user", nil,
+
+	// A leading empty Upgrade header must not mask a second one.
+	req, err := http.NewRequest("GET", "https://api.example/ok/user", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header["Upgrade"] = []string{"", "websocket"}
+	resp, err = c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	w.refused(t, resp, body, 501, "protocol upgrades aren't forwarded")
+
+	if resp, _ := do(t, c, "GET", "https://api.example/ok/user?a=1;key=secret", nil,
 		"X-HTTP-Method-Override", "DELETE", "X-HTTP-Method", "DELETE", "X-Method-Override", "DELETE"); resp.StatusCode != 200 {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
@@ -148,10 +164,38 @@ func TestUpgradesAndMethodOverridesAreNotForwarded(t *testing.T) {
 	if len(seen) != 1 {
 		t.Fatalf("seen %+v", seen)
 	}
+	if strings.Contains(seen[0].Path, "key=") || strings.Contains(seen[0].Path, "secret") {
+		t.Errorf("semicolon query param not dropped: %q", seen[0].Path)
+	}
 	for name := range seen[0].Header {
 		if strings.Contains(strings.ToLower(name), "method") {
 			t.Errorf("%s forwarded", name)
 		}
+	}
+
+	// Method-override and credential headers in trailers are stripped too.
+	var gotTrailer http.Header
+	w.upstream.Handler = func(rw http.ResponseWriter, r *http.Request) {
+		_, _ = io.ReadAll(r.Body)
+		gotTrailer = r.Trailer.Clone()
+		rw.WriteHeader(200)
+	}
+	req, err = http.NewRequest("GET", "https://api.example/ok/user", io.NopCloser(strings.NewReader("x")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.ContentLength = -1
+	req.Trailer = http.Header{
+		"X-Http-Method-Override": {"DELETE"},
+		"X-Secret":               {"leak"},
+	}
+	resp, err = c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if gotTrailer.Get("X-Http-Method-Override") != "" || gotTrailer.Get("X-Secret") != "" {
+		t.Errorf("trailers forwarded: %v", gotTrailer)
 	}
 }
 

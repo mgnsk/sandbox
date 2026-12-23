@@ -115,6 +115,12 @@ func (g *Guard) server(host ssh.PublicKey, claimed string) string {
 	for len(data) > 0 {
 		marker, hosts, key, _, rest, err := ssh.ParseKnownHosts(data)
 		if err != nil {
+			// Skip a malformed or unsupported line instead of stopping
+			// before valid or @revoked entries that follow it.
+			if nl := bytes.IndexByte(data, '\n'); nl >= 0 {
+				data = data[nl+1:]
+				continue
+			}
 			break
 		}
 		data = rest

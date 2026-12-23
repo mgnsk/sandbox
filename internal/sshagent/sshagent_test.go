@@ -452,14 +452,15 @@ func TestSessionBindForwarded(t *testing.T) {
 }
 
 func TestServerName(t *testing.T) {
-	gh, revoked, hashedOnly := hostKey(t), hostKey(t), hostKey(t)
+	gh, revoked, afterGarbage, hashedOnly := hostKey(t), hostKey(t), hostKey(t), hostKey(t)
 	fp := ssh.FingerprintSHA256
 	g := &Guard{KnownHosts: knownHosts(t,
 		hashHostname(t, "github.com")+" "+authorized(gh.PublicKey()),
 		hashHostname(t, "[git.example]:2222")+",!evil.com "+authorized(hashedOnly.PublicKey()),
+		"garbage line that isn't one",
 		"@revoked * "+authorized(revoked.PublicKey()),
 		"old.example "+authorized(revoked.PublicKey()),
-		"garbage line that isn't one",
+		"after.example "+authorized(afterGarbage.PublicKey()),
 	)}
 	for _, c := range []struct {
 		key     ssh.Signer
@@ -472,7 +473,9 @@ func TestServerName(t *testing.T) {
 		{gh, "", "a host with a hashed entry in your known_hosts (" + fp(gh.PublicKey()) + ")"},
 		{hashedOnly, "[git.example]:2222", "[git.example]:2222, by its host key in your known_hosts"},
 		{hashedOnly, "git.example", "a host with a hashed entry in your known_hosts (" + fp(hashedOnly.PublicKey()) + ")"},
+		// Entries after an unparseable line must still be scanned.
 		{revoked, "old.example", "a host whose key your known_hosts REVOKES (" + fp(revoked.PublicKey()) + ")"},
+		{afterGarbage, "after.example", "after.example, by its host key in your known_hosts"},
 	} {
 		if got := g.server(c.key.PublicKey(), c.claimed); got != c.want {
 			t.Errorf("%s claimed %q: %q, want %q", fp(c.key.PublicKey()), c.claimed, got, c.want)

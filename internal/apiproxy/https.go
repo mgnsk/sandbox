@@ -134,6 +134,9 @@ func (h *HTTPS) connect(w http.ResponseWriter, r *http.Request, tunnels *connQue
 	client := bufferedConn(conn, buf.Reader)
 	if _, err := io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
 		conn.Close()
+		if upstream != nil {
+			upstream.Close()
+		}
 		return
 	}
 	if upstream != nil {

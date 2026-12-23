@@ -743,10 +743,52 @@ func TestTokenCommands(t *testing.T) {
 		t.Errorf("declined: %d %q", r.code, r.stdout)
 	}
 
-	// The user's config wins: the file's is neither asked about nor run.
+	// The user's config wins: the file's is neither asked about nor run,
+	// even when the user's config writes the Forgejo host unnormalized.
 	h.cfg.Default.GitHubTokenCommand = "echo " + token
 	if r := h.run("", nil); r.code != 0 || ran() {
 		t.Errorf("config over .sandbox.yml: %d %q", r.code, r.stderr)
+	}
+	h.cfg.Default.GitHubTokenCommand = ""
+	h.cfg.Default.ForgejoTokenCommands = map[string]string{"https://Codeberg.org:443": "echo " + token}
+	h.withLocal("guards:\n  forgejo:\n    tokenCommands:\n      codeberg.org: touch " + mark + "; echo " + token + "\n")
+	if r := h.run("", nil); r.code != 0 || ran() {
+		t.Errorf("unnormalized Forgejo config over .sandbox.yml: %d %q", r.code, r.stderr)
+	}
+
+	// With sshAgent enabled, .sandbox.yml's git.signingKey exempts that key
+	// from ssh-agent-guard popups, so it requires terminal approval first.
+	h.cfg.Default.ForgejoTokenCommands = nil
+	h.cfg.Guards.SSHAgent.Enable = true
+	h.withLocal("git:\n  signingKey: ssh-ed25519 AAAAunapproved\n")
+	if r := h.run("", map[string]string{"SSH_AUTH_SOCK": ""}); r.code != 1 || !strings.Contains(r.stderr, "start the sandbox from a terminal to approve them") {
+		t.Errorf("unapproved git.signingKey: %d %q", r.code, r.stderr)
+	}
+	p = h.pty(map[string]string{"SSH_AUTH_SOCK": ""})
+	if shown := p.expect("Allow? [y/N] "); !strings.Contains(shown, "ssh-ed25519 AAAAunapproved") {
+		t.Errorf("signingKey not shown: %q", shown)
+	}
+	p.send("y\r")
+	if r := p.wait(); r.code != 0 || r.pasta(t).setenv()["GIT_CONFIG_VALUE_0"] != "ssh-ed25519 AAAAunapproved" {
+		t.Errorf("approved signingKey: %d %q", r.code, r.stdout)
+	}
+	// Approved once: doesn't ask again.
+	if r := h.run("", map[string]string{"SSH_AUTH_SOCK": ""}); r.code != 0 {
+		t.Errorf("asked again for signingKey: %d %q", r.code, r.stderr)
+	}
+
+	// An $XDG_RUNTIME_DIR under $HOME must be mounted after the home volume
+	// so the persistent volume doesn't shadow its tmpfs.
+	h.cfg.Guards.SSHAgent.Enable = false
+	h.withLocal("")
+	underHome := filepath.Join(h.home, ".run")
+	os.MkdirAll(underHome, 0o755)
+	inv := h.run("", map[string]string{"XDG_RUNTIME_DIR": underHome}).pasta(t)
+	mounts := inv.mounts()
+	homeIdx := slices.Index(mounts, "--bind "+h.volume()+h.home+" "+h.home)
+	rtIdx := slices.Index(mounts, "--tmpfs "+underHome)
+	if homeIdx < 0 || rtIdx < 0 || rtIdx < homeIdx {
+		t.Errorf("XDG_RUNTIME_DIR under $HOME shadowed by volume: %q", mounts)
 	}
 }
 

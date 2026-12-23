@@ -154,7 +154,10 @@ func allowTarget(name string, lookup func(string) ([]netip.Addr, error)) (list [
 		if err != nil {
 			return nil, "", false
 		}
-		return []netip.Prefix{netip.PrefixFrom(p.Addr().Unmap(), p.Bits()).Masked()}, "", true
+		if p.Addr().Is4In6() && p.Bits() >= 96 {
+			p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96)
+		}
+		return []netip.Prefix{p.Masked()}, "", true
 	}
 	if addr, err := netip.ParseAddr(name); err == nil {
 		return []netip.Prefix{single(addr)}, "", addr.Zone() == ""

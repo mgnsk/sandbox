@@ -686,10 +686,11 @@ per-user `.sandbox.yml` below.
 read on the host without following a symlink, decoded strictly (an unknown
 field is an error).
 
-- Its token commands and signing key command run on the host, so they need
-  a yes on the controlling terminal first; without a terminal the sandbox
-  doesn't start. The approvals live in the project's volume dir, outside the
-  home volume, where the sandbox can't write.
+- Its token commands, signing key command, and (when the ssh agent guard is
+  enabled) `git.signingKey` affect the host, so they need a yes on the
+  controlling terminal first; without a terminal the sandbox doesn't start.
+  The approvals live in the project's volume dir, outside the home volume,
+  where the sandbox can't write.
 - Each command is approved on its own. A start asks when it would use one
   that isn't approved, showing all it would use, so one that uses less - the
   configuration has that token command - doesn't ask. An approval of a

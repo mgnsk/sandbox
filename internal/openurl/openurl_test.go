@@ -172,7 +172,7 @@ func TestTheAnswerDecides(t *testing.T) {
 
 func TestPopupShowsHostURLAndRequester(t *testing.T) {
 	w := &world{popups: &apiproxytest.Popups{}}
-	url := "https://example.com/" + strings.Repeat("a", 3000)
+	url := "https://example.com:8443/" + strings.Repeat("a", 3000)
 	ask(t, w.guard(t), url+"\n")
 	asked := w.popups.Asked()
 	if len(asked) != 1 || asked[0].Name != "open-url-guard" {
@@ -182,7 +182,7 @@ func TestPopupShowsHostURLAndRequester(t *testing.T) {
 	text := asked[0].Text
 	for _, want := range []string{
 		"Open in the host's browser?\n\n",
-		"  host:     example.com\n",
+		"  host:     example.com:8443\n",
 		"  cwd:      " + wd + "\n",
 		"  command:  " + os.Args[0],
 		// Whole, not truncated: a URL is approved for exactly what's on
@@ -192,6 +192,11 @@ func TestPopupShowsHostURLAndRequester(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("%.60q not in %.200q", want, text)
 		}
+	}
+	// The URL must appear before cwd/command so desktop notification
+	// truncation cannot hide it behind a long sandbox-controlled path/argv.
+	if strings.Index(text, url) > strings.Index(text, "  cwd:") {
+		t.Errorf("URL appears after cwd/command in popup text")
 	}
 }
 

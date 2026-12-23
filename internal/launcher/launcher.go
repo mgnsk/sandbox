@@ -236,6 +236,9 @@ func (l *launcher) sandboxArgs(ctx context.Context, g *guards, prof profile, ins
 	// order, so those narrower binds shadow the volume, not the other way
 	// round.
 	a.bind(l.homeVolume(), l.home)
+	// After the home volume so an $XDG_RUNTIME_DIR under $HOME stays a tmpfs
+	// rather than being shadowed by the persistent volume.
+	a.add("--tmpfs", l.runtimeDir)
 
 	// Before the guards start, so they get its path.
 	if popuprelay.Usable() {

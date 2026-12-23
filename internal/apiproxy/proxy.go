@@ -146,8 +146,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A connection that leaves HTTP, with the guard's credentials on it
-	// and nothing read of what follows.
-	if r.Header.Get("Upgrade") != "" {
+	// and nothing read of what follows. Check every header line, not only
+	// the first, so a leading empty Upgrade cannot mask another.
+	if slices.ContainsFunc(r.Header.Values("Upgrade"), func(v string) bool { return strings.TrimSpace(v) != "" }) {
 		p.refuse(w, http.StatusNotImplemented, "protocol upgrades aren't forwarded")
 		return
 	}
@@ -278,14 +279,26 @@ func (p *Proxy) init() {
 			// Expect is answered here.
 			for _, name := range slices.Concat([]string{"Authorization", "Expect"}, methodOverrides, p.DropHeaders) {
 				pr.Out.Header.Del(name)
+				pr.Out.Trailer.Del(name)
 			}
 			maps.Copy(pr.Out.Header, route.Header)
-			// Encoded again, which sorts it, only when there's one to drop.
-			query := pr.Out.URL.Query()
-			for _, name := range p.DropQuery {
-				if query.Has(name) {
-					query.Del(name)
+			// Encoded again, which sorts it, only when there's one to drop
+			// (or a semicolon separator, which url.ParseQuery ignores).
+			if len(p.DropQuery) > 0 && pr.Out.URL.RawQuery != "" {
+				if strings.Contains(pr.Out.URL.RawQuery, ";") {
+					query, _ := url.ParseQuery(strings.ReplaceAll(pr.Out.URL.RawQuery, ";", "&"))
+					for _, name := range p.DropQuery {
+						query.Del(name)
+					}
 					pr.Out.URL.RawQuery = query.Encode()
+				} else {
+					query := pr.Out.URL.Query()
+					for _, name := range p.DropQuery {
+						if query.Has(name) {
+							query.Del(name)
+							pr.Out.URL.RawQuery = query.Encode()
+						}
+					}
 				}
 			}
 		},

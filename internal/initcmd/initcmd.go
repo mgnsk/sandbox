@@ -24,6 +24,7 @@
 package initcmd
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -55,15 +56,18 @@ func linksTo(path, target string) bool {
 }
 
 // relink makes path a symlink to target, replacing a file or link there.
+// Uses a unique temp name so concurrent sandbox starts in the same project
+// don't race on the same temp path.
 func relink(path, target string) error {
-	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".sandbox-init")
-	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
+	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".sandbox-init-"+rand.Text())
 	if err := os.Symlink(target, tmp); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // mountinfoUnescape undoes /proc/self/mountinfo's escapes.

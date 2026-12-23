@@ -145,6 +145,33 @@ func TestGraphQLMutationsAndSubscriptionsNeedAPopup(t *testing.T) {
 	}
 }
 
+// A DAG of fragment spreads must not cause exponential recursion/memory
+// blowup in topFields.
+func TestGraphQLFragmentBombIsBounded(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("mutation { ")
+	for range 10 {
+		b.WriteString("...f0 ")
+	}
+	b.WriteString("}\n")
+	for i := range 7 {
+		b.WriteString("fragment f")
+		b.WriteByte(byte('0' + i))
+		b.WriteString(" on Mutation { ")
+		for range 10 {
+			b.WriteString("...f")
+			b.WriteByte(byte('1' + i))
+			b.WriteByte(' ')
+		}
+		b.WriteString("}\n")
+	}
+	b.WriteString("fragment f7 on Mutation { deleteRepository }\n")
+	d := describeBody(t, "POST", "/graphql", graphql(t, b.String()))
+	if !strings.Contains(d, "mutation (anonymous):") {
+		t.Errorf("fragment bomb not classified as mutation: %q", d)
+	}
+}
+
 func TestUnparseableGraphQLNeedsAPopup(t *testing.T) {
 	batched, _ := json.Marshal([]any{map[string]string{"query": "{ viewer { login } }"}})
 	for name, body := range map[string][]byte{
