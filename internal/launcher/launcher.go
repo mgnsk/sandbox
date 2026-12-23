@@ -219,10 +219,12 @@ func (l *launcher) prepare(ctx context.Context, g *guards) ([]string, *net.UnixL
 }
 
 // dnsInside is how the sandbox resolves names: resolver is the host
-// resolver DNS is forwarded to, if any (see dnsForward), and servers are
-// the nameservers it dials itself.
+// resolver DNS is forwarded to, if any (see dnsForward), file is the
+// generated resolv.conf bound in place of the host's when it is, and
+// servers are the nameservers the sandbox dials itself.
 type dnsInside struct {
 	resolver string
+	file     string
 	servers  []netip.Addr
 }
 
@@ -230,7 +232,11 @@ type dnsInside struct {
 // environment - and how the sandbox resolves names (see resolvConf). The
 // guards start here, each adding what brings it in.
 func (l *launcher) sandboxArgs(ctx context.Context, g *guards, prof profile, inside map[string]string) (bwrapArgs, dnsInside, error) {
-	a := baseArgs(l.cfg, inside)
+	dns, err := l.resolvConf(g)
+	if err != nil {
+		return nil, dnsInside{}, err
+	}
+	a := baseArgs(l.cfg, inside, dns.file)
 	a.add("--hostname", hostName(l.project))
 	// Must precede every mount under $HOME - bwrap layers mounts in argv
 	// order, so those narrower binds shadow the volume, not the other way
@@ -250,10 +256,6 @@ func (l *launcher) sandboxArgs(ctx context.Context, g *guards, prof profile, ins
 		return a, dnsInside{}, err
 	}
 
-	dns, err := l.resolvConf(g, &a)
-	if err != nil {
-		return a, dnsInside{}, err
-	}
 	exchange, err := exchangeArgs(l.volumeDir)
 	if err != nil {
 		return a, dnsInside{}, err
@@ -452,10 +454,10 @@ func (l *launcher) resolveWayland() error {
 	return nil
 }
 
-// resolvConf mounts a resolv.conf for inside over the host's when the
-// host's resolver is out of reach there (see dnsForward), and says how the
-// sandbox resolves names.
-func (l *launcher) resolvConf(g *guards, a *bwrapArgs) (dnsInside, error) {
+// resolvConf writes a resolv.conf for inside when the host's resolver is
+// out of reach there (see dnsForward), and says how the sandbox resolves
+// names.
+func (l *launcher) resolvConf(g *guards) (dnsInside, error) {
 	path := l.cfg.ResolvConf
 	if path == "" {
 		path = "/etc/resolv.conf"
@@ -473,9 +475,7 @@ func (l *launcher) resolvConf(g *guards, a *bwrapArgs) (dnsInside, error) {
 	if err := os.WriteFile(inside, []byte(text), 0o644); err != nil {
 		return dnsInside{}, err
 	}
-	// Over the host's, which hostEtc binds.
-	a.roBind(inside, "/etc/resolv.conf")
-	return dnsInside{resolver: resolver, servers: nameservers(text)}, nil
+	return dnsInside{resolver: resolver, file: inside, servers: nameservers(text)}, nil
 }
 
 // initCommand is what bwrap runs: sandbox-bin init, which links the nix

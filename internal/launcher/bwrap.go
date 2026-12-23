@@ -39,8 +39,12 @@ func insideEnv(cfg *config, p profile, vars map[string]string) map[string]string
 }
 
 // baseArgs are the namespaces, environment and the filesystem every
-// sandbox has.
-func baseArgs(cfg *config, env map[string]string) bwrapArgs {
+// sandbox has. When resolvConf is non-empty, it is bound at /etc/resolv.conf
+// in place of the host's (never stacked over it: stacking a bind mount onto
+// a host file makes that file's dentry the mountpoint, so an atomic replace
+// on the host - e.g. systemd-resolved on a network switch - detaches the
+// upper mount and exposes the host's unreachable loopback resolver).
+func baseArgs(cfg *config, env map[string]string, resolvConf string) bwrapArgs {
 	a := bwrapArgs{
 		// Includes --unshare-pid, so a sandbox shows up as two bwrap
 		// processes on the host: the outer one waits in the host's pid
@@ -97,7 +101,13 @@ func baseArgs(cfg *config, env map[string]string) bwrapArgs {
 		a.roBind(f.Source, "/etc/"+f.Path)
 	}
 	for _, path := range cfg.HostEtc {
+		if path == "/etc/resolv.conf" && resolvConf != "" {
+			continue
+		}
 		a.add("--ro-bind-try", path, path)
+	}
+	if resolvConf != "" {
+		a.roBind(resolvConf, "/etc/resolv.conf")
 	}
 	return a
 }
