@@ -849,6 +849,20 @@ func TestBadAllowNetStopsTheSandbox(t *testing.T) {
 	}
 }
 
+// Stacking the forwarded resolv.conf over a bind of the host's made the
+// host file's dentry the mountpoint, so an atomic replace on the host
+// (systemd-resolved on a network switch) detached the upper mount and left
+// the sandbox pointing at the unreachable host loopback resolver.
+func TestResolvConfIsNotStacked(t *testing.T) {
+	if _, err := os.Stat("/etc/resolv.conf"); err != nil {
+		t.Skip("no /etc/resolv.conf on this host")
+	}
+	r := newProject(t).run(t, `awk '$5 == "/etc/resolv.conf" { n++ } END { print n+0 }' /proc/self/mountinfo`+"\n", nil).ok(t)
+	if got := strings.TrimSpace(r.stdout); got != "1" {
+		t.Errorf("/etc/resolv.conf mount count = %q, want 1", got)
+	}
+}
+
 // Sharing the host's netns would expose its abstract unix sockets, like
 // X11's @/tmp/.X11-unix/X<n>, which Xwayland accepts unauthenticated local
 // connections on. One bound here, standing in for X11's, must be out of

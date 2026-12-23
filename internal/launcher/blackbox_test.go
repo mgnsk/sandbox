@@ -336,8 +336,9 @@ func TestHostPortsAndDNS(t *testing.T) {
 	}
 	h.run("", map[string]string{"SANDBOX_HOST_PORTS": "22/sctp"}).refused(t, "SANDBOX_HOST_PORTS")
 
-	// A resolver on loopback: forwarded, with a resolv.conf for inside over
-	// the host's.
+	// A resolver on loopback: forwarded, with a resolv.conf for inside in
+	// place of the host's (never stacked over it, or an atomic replace on
+	// the host detaches the upper mount and exposes the host's underneath).
 	os.WriteFile(h.resolv, []byte("nameserver 127.0.0.53\nsearch lan\n"), 0o644)
 	h.cfg.HostEtc = []string{"/etc/resolv.conf"}
 	r := h.run("", nil)
@@ -346,15 +347,30 @@ func TestHostPortsAndDNS(t *testing.T) {
 		t.Errorf("%q", inv.pasta)
 	}
 	mounts := inv.mounts()
-	host := slices.Index(mounts, "--ro-bind-try /etc/resolv.conf /etc/resolv.conf")
-	inside := slices.IndexFunc(mounts, func(m string) bool {
+	if slices.Contains(mounts, "--ro-bind-try /etc/resolv.conf /etc/resolv.conf") {
+		t.Errorf("host resolv.conf bound underneath forwarded one: %q", mounts)
+	}
+	if !slices.ContainsFunc(mounts, func(m string) bool {
 		return strings.HasSuffix(m, "/resolv.conf /etc/resolv.conf") && strings.HasPrefix(m, "--ro-bind ")
-	})
-	if host < 0 || inside < host {
-		t.Errorf("%q", mounts)
+	}) {
+		t.Errorf("missing forwarded resolv.conf mount: %q", mounts)
 	}
 	if got := r.files()[inv.bind(t, "/etc/resolv.conf")]; got != "nameserver 169.254.1.53\nsearch lan\n" {
 		t.Errorf("%q", got)
+	}
+
+	// Non-loopback resolver: the host's resolv.conf is bound directly.
+	os.WriteFile(h.resolv, []byte("nameserver 192.0.2.53\n"), 0o644)
+	r = h.run("", nil)
+	inv = r.pasta(t)
+	if slices.Contains(inv.pasta, "--dns-forward") {
+		t.Errorf("%q", inv.pasta)
+	}
+	mounts = inv.mounts()
+	if !slices.Contains(mounts, "--ro-bind-try /etc/resolv.conf /etc/resolv.conf") || slices.ContainsFunc(mounts, func(m string) bool {
+		return strings.HasSuffix(m, "/resolv.conf /etc/resolv.conf") && strings.HasPrefix(m, "--ro-bind ")
+	}) {
+		t.Errorf("%q", mounts)
 	}
 }
 
