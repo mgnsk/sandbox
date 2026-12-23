@@ -186,15 +186,10 @@ func (g *guards) start(ctx context.Context, p process) ([]byte, error) {
 	}
 	err = cmd.Start()
 	w.Close()
-	if sw != nil {
-		// Small enough for the pipe's buffer, so this doesn't block.
-		_, werr := sw.Write(secret)
-		sw.Close()
-		if err == nil && werr != nil {
-			err = werr
-		}
-	}
 	if err != nil {
+		if sw != nil {
+			sw.Close()
+		}
 		return nil, fmt.Errorf("can't start %s: %w", name, err)
 	}
 	started := &proc{cmd: cmd, done: make(chan struct{})}
@@ -203,6 +198,14 @@ func (g *guards) start(ctx context.Context, p process) ([]byte, error) {
 		close(started.done)
 	}()
 	g.procs = append(g.procs, started)
+	if sw != nil {
+		// Small enough for the pipe's buffer, so this doesn't block.
+		_, werr := sw.Write(secret)
+		sw.Close()
+		if werr != nil {
+			return nil, fmt.Errorf("can't start %s: %w", name, werr)
+		}
+	}
 
 	ready := make(chan []byte, 1)
 	go func() {

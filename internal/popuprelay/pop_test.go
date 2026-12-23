@@ -85,6 +85,33 @@ func TestFeed(t *testing.T) {
 	if _, ok := p.feed([]byte("y"), now); ok || !strings.Contains(string(p.render(now)), prompt+"y") {
 		t.Error("answered without Enter, or not shown")
 	}
+
+	// Control string split across two reads: the second chunk must not be
+	// taken for typed keys.
+	p = newPop("g", "text", 24, 80, now)
+	if _, ok := p.feed([]byte("\x1b]l"+strings.Repeat("x", 100)), now); ok {
+		t.Error("answered inside OSC chunk 1")
+	}
+	if _, ok := p.feed([]byte("A\r\x1b\\"), now); ok || p.typed != "" {
+		t.Errorf("split OSC injected keys: ok=%v typed=%q", ok, p.typed)
+	}
+	if got, ok := p.feed([]byte("y\r"), now); !ok || got != popup.Once {
+		t.Errorf("after split OSC: %q %v", got, ok)
+	}
+
+	// Split ST terminator (\x1b then \\) across reads.
+	p = newPop("g", "text", 24, 80, now)
+	p.feed([]byte("\x1b]0;payload\x1b"), now)
+	if got, ok := p.feed([]byte("\\y\r"), now); !ok || got != popup.Once {
+		t.Errorf("split ST: %q %v", got, ok)
+	}
+
+	// Control string started during the grace period and finished after it.
+	p = newPop("g", "text", 24, 80, now.Add(time.Second))
+	p.feed([]byte("\x1b]lprefix"), now)
+	if _, ok := p.feed([]byte("y\r\a"), now.Add(2*time.Second)); ok || p.typed != "" {
+		t.Errorf("OSC across grace boundary injected keys: ok=%v typed=%q", ok, p.typed)
+	}
 }
 
 func TestScroll(t *testing.T) {

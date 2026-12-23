@@ -68,29 +68,47 @@ func parseGraphQL(body []byte) (*request, error) {
 	}
 	ops := make([]operation, 0, len(doc.Operations))
 	for _, op := range doc.Operations {
-		ops = append(ops, operation{op.Operation, op.Name, topFields(op.SelectionSet, doc.Fragments, 0)})
+		ops = append(ops, operation{op.Operation, op.Name, collectTopFields(op.SelectionSet, doc.Fragments)})
 	}
 	return &request{ops, req.Query, req.Variables}, nil
 }
 
-// topFields are the names of an operation's top-level fields: what it
-// reads or does. Through fragments too, which would otherwise hide them.
-func topFields(set ast.SelectionSet, fragments ast.FragmentDefinitionList, depth int) []string {
+const (
+	// Cap total selections visited and fields collected per operation so a
+	// fragment DAG cannot trigger exponential CPU/memory growth in topFields.
+	maxTopFieldSteps = 1024
+	maxTopFields     = 100
+)
+
+func collectTopFields(set ast.SelectionSet, fragments ast.FragmentDefinitionList) []string {
 	var fields []string
+	steps := 0
+	topFields(set, fragments, 0, &steps, &fields)
+	return fields
+}
+
+// topFields appends the names of an operation's top-level fields: what it
+// reads or does. Through fragments too, which would otherwise hide them.
+func topFields(set ast.SelectionSet, fragments ast.FragmentDefinitionList, depth int, steps *int, fields *[]string) {
 	for _, sel := range set {
+		if *steps >= maxTopFieldSteps || len(*fields) >= maxTopFields {
+			return
+		}
+		*steps++
 		switch s := sel.(type) {
 		case *ast.Field:
-			fields = append(fields, s.Name)
+			*fields = append(*fields, s.Name)
 		case *ast.InlineFragment:
-			fields = append(fields, topFields(s.SelectionSet, fragments, depth)...)
+			if depth < 8 {
+				topFields(s.SelectionSet, fragments, depth+1, steps, fields)
+			}
 		case *ast.FragmentSpread:
 			// A fragment can't contain itself, but nothing has checked.
 			if def := fragments.ForName(s.Name); def != nil && depth < 8 {
-				fields = append(fields, topFields(def.SelectionSet, fragments, depth+1)...)
+				topFields(def.SelectionSet, fragments, depth+1, steps, fields)
 			}
 		}
 	}
-	return fields
 }
 
 // describe describes a write for the approval popup, or returns "" for a

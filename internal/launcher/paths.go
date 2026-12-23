@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"unicode/utf8"
 )
 
 // expand expands a leading ~ and $VAR/${VAR} references from vars in value;
@@ -82,7 +83,10 @@ func checkCwd(cwd, home string) error {
 // project would lay the host's over what the sandbox has of its own there -
 // in /tmp or the runtime dir, the sockets of the host's session (tmux, the
 // session bus, an ssh agent, the launcher's own guards).
-var systemDirs = []string{"/tmp", "/var/tmp", "/dev/shm", "/run", "/nix", "/etc", "/proc", "/sys", "/dev"}
+var systemDirs = []string{
+	"/tmp", "/var/tmp", "/dev/shm", "/run", "/nix", "/etc", "/proc", "/sys", "/dev",
+	"/bin", "/usr", "/usr/bin", "/lib", "/lib64",
+}
 
 // checkSystem refuses a cwd that is or contains a system or temp
 // directory, or is in the runtime dir, which is all host state.
@@ -91,8 +95,11 @@ func checkSystem(cwd, runtimeDir string) error {
 		return fmt.Errorf("refusing to run in %s, it is host state in $XDG_RUNTIME_DIR", cwd)
 	}
 	for _, dir := range append([]string{runtimeDir, os.TempDir()}, systemDirs...) {
-		if dir = realpath(dir); within(dir, cwd) {
+		if within(dir, cwd) {
 			return fmt.Errorf("refusing to run in %s, it contains %s", cwd, dir)
+		}
+		if real := realpath(dir); real != dir && within(real, cwd) {
+			return fmt.Errorf("refusing to run in %s, it contains %s", cwd, real)
 		}
 	}
 	return nil
@@ -136,10 +143,20 @@ func ownDir(dir string) bool {
 }
 
 // volumeName is the per-project name: the path made flat, plus a hash so
-// that flattening can't make two projects collide.
+// that flattening can't make two projects collide. Truncated to fit Linux's
+// 255-byte NAME_MAX for deeply nested paths while keeping shorter names
+// unchanged.
 func volumeName(project string) string {
 	digest := sha256.Sum256([]byte(project))
-	return strings.ReplaceAll(project, "/", "_") + "-" + hex.EncodeToString(digest[:4])
+	flat := strings.ReplaceAll(project, "/", "_")
+	const maxFlat = 255 - 1 - 8 // NAME_MAX less "-" and 8 hex chars.
+	if len(flat) > maxFlat {
+		flat = flat[len(flat)-maxFlat:]
+		for len(flat) > 0 && !utf8.RuneStart(flat[0]) {
+			flat = flat[1:]
+		}
+	}
+	return flat + "-" + hex.EncodeToString(digest[:4])
 }
 
 // hostName is the host name inside: the project's directory name as a DNS

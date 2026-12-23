@@ -58,6 +58,8 @@ func (g gitSettings) check() error {
 	switch {
 	case g.SigningKey != "" && !isSSHPublicKey(g.SigningKey):
 		return fmt.Errorf("git.signingKey must be an ssh public key (ssh-ed25519 AAAA...)")
+	case g.SigningKey != "" && !plainText(g.SigningKey):
+		return fmt.Errorf("git.signingKey has control characters: %q", g.SigningKey)
 	case g.SigningKey != "" && g.SigningKeyCommand != "":
 		return fmt.Errorf("git.signingKey and git.signingKeyCommand: set one")
 	}

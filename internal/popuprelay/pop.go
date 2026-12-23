@@ -110,12 +110,14 @@ func nextKey(data []byte) (key string, rest []byte) {
 // pop is one request on screen: the text, scrollable, and a y/A/N prompt
 // read as a line like `read` would (Enter alone is no).
 type pop struct {
-	name, text string
-	readyAt    time.Time
-	typed      string
-	top        int
-	rows, cols int
-	lines      []string
+	name, text      string
+	readyAt         time.Time
+	typed           string
+	top             int
+	rows, cols      int
+	lines           []string
+	inControlString bool // Inside an OSC/DCS/APC/PM/SOS across Read() chunks.
+	escPending      bool // Trailing \x1b at the end of the previous chunk.
 }
 
 func newPop(name, text string, rows, cols int, readyAt time.Time) *pop {
@@ -138,12 +140,69 @@ func (p *pop) scroll(by int) { p.top = min(max(p.top+by, 0), p.maxTop()) }
 
 // feed handles typed bytes; ok once there's an answer.
 func (p *pop) feed(data []byte, now time.Time) (answer popup.Answer, ok bool) {
-	if now.Before(p.readyAt) {
+	if len(data) == 0 {
 		return "", false
 	}
+	if p.escPending {
+		p.escPending = false
+		if p.inControlString {
+			if data[0] == '\\' {
+				p.inControlString = false
+				data = data[1:]
+			}
+		} else {
+			data = append([]byte{'\x1b'}, data...)
+		}
+	}
+	accept := !now.Before(p.readyAt)
 	for len(data) > 0 {
+		if p.inControlString {
+			ended := false
+			for i := 0; i < len(data); i++ {
+				switch {
+				case data[i] == '\a':
+					p.inControlString = false
+					data = data[i+1:]
+					ended = true
+				case data[i] == '\x1b':
+					if i+1 >= len(data) {
+						p.escPending = true
+						return "", false
+					}
+					if data[i+1] == '\\' {
+						p.inControlString = false
+						data = data[i+2:]
+						ended = true
+					}
+				}
+				if ended {
+					break
+				}
+			}
+			if !ended {
+				return "", false
+			}
+			continue
+		}
+		if len(data) == 1 && data[0] == '\x1b' {
+			p.escPending = true
+			return "", false
+		}
+		if len(data) >= 2 && data[0] == '\x1b' && strings.IndexByte("]P_^X", data[1]) >= 0 {
+			p.inControlString = true
+			data = data[2:]
+			continue
+		}
+		if len(data) >= 2 && data[0] == '\x1b' && data[1] == '\\' {
+			// Stray ST outside a control string: consume both bytes.
+			data = data[2:]
+			continue
+		}
 		var key string
 		key, data = nextKey(data)
+		if !accept {
+			continue
+		}
 		switch key {
 		case "\r", "\n":
 			switch strings.ToLower(p.typed) {

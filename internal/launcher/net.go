@@ -202,6 +202,7 @@ func pastaArgv(cfg *config, tcp, udp []string, addrs []netip.Addr, rules, argsFi
 	argv := []string{
 		cfg.Tools.Pasta, "--config-net", "--host-lo-to-ns-lo",
 		"-t", "127.0.0.1/1-65535,auto",
+		"-u", "127.0.0.1/1-65535,auto",
 		"-T", orNone(tcp),
 		"-U", orNone(udp),
 		"--map-host-loopback", "none",

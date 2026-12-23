@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/mgnsk/sandbox/internal/testbin"
@@ -157,17 +158,37 @@ func TestWhatIsInTheWay(t *testing.T) {
 	}
 }
 
-func TestRelinkReplacesALeftoverTempLink(t *testing.T) {
+func TestRelinkConcurrentLeavesNoTempLinks(t *testing.T) {
 	dir := t.TempDir()
-	os.Symlink("/nonexistent", filepath.Join(dir, "..bashrc.sandbox-init"))
-	if err := relink(filepath.Join(dir, ".bashrc"), "/target"); err != nil {
-		t.Fatal(err)
+	path := filepath.Join(dir, ".bashrc")
+	var wg sync.WaitGroup
+	errs := make(chan error, 16)
+	for range 16 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 20 {
+				if err := relink(path, "/target"); err != nil {
+					errs <- err
+					return
+				}
+			}
+		}()
 	}
-	if target, _ := os.Readlink(filepath.Join(dir, ".bashrc")); target != "/target" {
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent relink: %v", err)
+	}
+	if target, _ := os.Readlink(path); target != "/target" {
 		t.Errorf("-> %s", target)
 	}
-	if isLink(filepath.Join(dir, "..bashrc.sandbox-init")) {
-		t.Error("temp link left")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != ".bashrc" {
+		t.Errorf("leftover entries: %v", entries)
 	}
 }
 

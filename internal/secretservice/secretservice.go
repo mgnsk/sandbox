@@ -48,6 +48,7 @@ import (
 	"github.com/godbus/dbus/v5/prop"
 
 	"github.com/mgnsk/sandbox/internal/guard"
+	"github.com/mgnsk/sandbox/internal/popup"
 )
 
 const (
@@ -134,6 +135,7 @@ func (it *item) Delete() (dbus.ObjectPath, *dbus.Error) {
 	if err := it.c.host.delete(it.path); err != nil {
 		return "", hostError(err)
 	}
+	it.c.remove(it)
 	return nullPath, nil
 }
 
@@ -195,9 +197,10 @@ type collection struct {
 	conn *dbus.Conn
 	host *Host
 
-	mu    sync.Mutex
-	ids   map[dbus.ObjectPath]int64 // Host item paths, by their number here.
-	items map[dbus.ObjectPath]*item // By their path here.
+	mu     sync.Mutex
+	nextID int64
+	ids    map[dbus.ObjectPath]int64 // Host item paths, by their number here.
+	items  map[dbus.ObjectPath]*item // By their path here.
 }
 
 // export exports a host item's object, once per process; its path here.
@@ -208,7 +211,8 @@ func (c *collection) export(hostPath dbus.ObjectPath) (dbus.ObjectPath, error) {
 	if id, ok := c.ids[hostPath]; ok {
 		return itemPath(id), nil
 	}
-	id := int64(len(c.ids) + 1)
+	c.nextID++
+	id := c.nextID
 	path := itemPath(id)
 	it := &item{c: c, path: hostPath}
 	if err := c.conn.Export(it, path, itemIface); err != nil {
@@ -227,6 +231,23 @@ func (c *collection) export(hostPath dbus.ObjectPath) (dbus.ObjectPath, error) {
 	c.ids[hostPath] = id
 	c.items[path] = it
 	return path, nil
+}
+
+// remove unexports a deleted item and drops it from the collection maps so
+// repeated create/delete doesn't leak objects or keep stale host paths.
+func (c *collection) remove(it *item) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	id, ok := c.ids[it.path]
+	if !ok {
+		return
+	}
+	path := itemPath(id)
+	delete(c.ids, it.path)
+	delete(c.items, path)
+	_ = c.conn.Export(nil, path, itemIface)
+	_ = c.conn.Export(nil, path, "org.freedesktop.DBus.Properties")
+	_ = c.conn.Export(nil, path, "org.freedesktop.DBus.Introspectable")
 }
 
 // item is the exported item at path here, or nil.
@@ -384,10 +405,14 @@ func Run(ctx context.Context, busAddress, hostBusAddress, project string) error 
 	}
 	defer host.Close()
 	if hosts, err := host.ghLogins(); err == nil && len(hosts) > 0 {
+		clean := make([]string, len(hosts))
+		for i, h := range hosts {
+			clean[i] = popup.Clean(h)
+		}
 		fmt.Fprintf(os.Stderr, "sandbox: WARNING: the host's keyring holds the project's gh tokens for %s, from a gh auth login inside -"+
 			" readable by everything in the sandbox, and used around the GitHub guard's popups.\n"+
 			"  Run `gh auth logout --hostname HOST` inside, revoke those tokens, and use guards.github.tokenCommand instead.\n",
-			strings.Join(hosts, ", "))
+			strings.Join(clean, ", "))
 	}
 	conn, err := dbus.Connect(busAddress)
 	if err != nil {

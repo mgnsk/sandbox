@@ -245,9 +245,27 @@ func (h *Host) create(label string, attrs map[string]string, contentType string,
 	return item, nil
 }
 
+// verifyOwned checks that item still belongs to this project on the host,
+// guarding against a host Secret Service reusing a deleted object path for
+// another item.
+func (h *Host) verifyOwned(item dbus.ObjectPath) error {
+	v, err := h.object(item).GetProperty(itemIface + ".Attributes")
+	if err != nil {
+		return err
+	}
+	attrs, _ := v.Value().(map[string]string)
+	if attrs[ProjectAttribute] != h.project {
+		return errNoSuchObject
+	}
+	return nil
+}
+
 // get returns an item's secret.
 func (h *Host) get(item dbus.ObjectPath) (secret, error) {
 	if _, err := h.collection(true); err != nil {
+		return secret{}, err
+	}
+	if err := h.verifyOwned(item); err != nil {
 		return secret{}, err
 	}
 	session, closeSession, err := h.session()
@@ -263,6 +281,9 @@ func (h *Host) get(item dbus.ObjectPath) (secret, error) {
 // delete deletes an item.
 func (h *Host) delete(item dbus.ObjectPath) error {
 	if _, err := h.collection(true); err != nil {
+		return err
+	}
+	if err := h.verifyOwned(item); err != nil {
 		return err
 	}
 	var prompt dbus.ObjectPath
@@ -319,6 +340,9 @@ func (h *Host) properties(item dbus.ObjectPath) (itemProperties, error) {
 	label, _ := all["Label"].Value().(string)
 	p.label = strings.TrimPrefix(label, h.labelPrefix())
 	attrs, _ := all["Attributes"].Value().(map[string]string)
+	if attrs[ProjectAttribute] != h.project {
+		return itemProperties{}, errNoSuchObject
+	}
 	p.attributes = map[string]string{}
 	for k, v := range attrs {
 		if k, ok := strings.CutPrefix(k, AttributePrefix); ok {

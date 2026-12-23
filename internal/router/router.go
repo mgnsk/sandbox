@@ -31,8 +31,10 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -84,11 +86,19 @@ func (r *Router) connect(w http.ResponseWriter, req *http.Request) {
 	}
 	target := strings.ToLower(req.Host)
 	name, port, err := net.SplitHostPort(target)
-	if err != nil || !hostname.ValidPort(target) {
+	ipv6 := false
+	switch {
+	case err != nil:
+		refuse(w, http.StatusBadRequest, "bad CONNECT target")
+		return
+	case hostname.ValidPort(target):
+	case validIPv6Port(name, port):
+		ipv6 = true
+	default:
 		refuse(w, http.StatusBadRequest, "bad CONNECT target")
 		return
 	}
-	upstream, status, message := r.route(req.Context(), target, name, port)
+	upstream, status, message := r.route(req.Context(), target, name, port, ipv6)
 	if upstream == nil {
 		refuse(w, status, message)
 		return
@@ -106,21 +116,34 @@ func (r *Router) connect(w http.ResponseWriter, req *http.Request) {
 	splice(withBuffered(conn, buf.Reader), upstream)
 }
 
+// validIPv6Port says whether host and port are a bracketed IPv6 literal's
+// address (no zone) and a valid TCP port (1-65535), for direct tunneling.
+func validIPv6Port(host, port string) bool {
+	n, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || n == 0 {
+		return false
+	}
+	addr, err := netip.ParseAddr(host)
+	return err == nil && addr.Is6() && addr.Zone() == ""
+}
+
 // route opens the way to target: through a guard or straight to it. On
 // failure, the status and message to answer with.
-func (r *Router) route(ctx context.Context, target, name, port string) (net.Conn, int, string) {
-	if r.GitHub != nil && port == "443" && slices.Contains(ghproxy.TokenHosts, name) {
-		conn, status, message := r.chain(ctx, r.GitHub, target)
-		return conn, status, message
-	}
-	if r.Gemini != nil && port == "443" && name == geminiproxy.Host {
-		conn, status, message := r.chain(ctx, r.Gemini, target)
-		return conn, status, message
-	}
-	if r.Forgejo != nil {
-		conn, status, message := r.chain(ctx, r.Forgejo, target)
-		if status != apiproxy.StatusNotHandled {
+func (r *Router) route(ctx context.Context, target, name, port string, ipv6 bool) (net.Conn, int, string) {
+	if !ipv6 {
+		if r.GitHub != nil && port == "443" && slices.Contains(ghproxy.TokenHosts, name) {
+			conn, status, message := r.chain(ctx, r.GitHub, target)
 			return conn, status, message
+		}
+		if r.Gemini != nil && port == "443" && name == geminiproxy.Host {
+			conn, status, message := r.chain(ctx, r.Gemini, target)
+			return conn, status, message
+		}
+		if r.Forgejo != nil {
+			conn, status, message := r.chain(ctx, r.Forgejo, target)
+			if status != apiproxy.StatusNotHandled {
+				return conn, status, message
+			}
 		}
 	}
 	conn, err := r.dial(ctx, target)

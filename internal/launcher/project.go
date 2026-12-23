@@ -35,14 +35,16 @@ func readProjectFile(path string) ([]byte, error) {
 	return readRegularFile(path, maxProjectFile)
 }
 
-// hostAccess is what a project's .sandbox.yml asks to run on the host: the
-// token commands and git's signing key command.
+// hostAccess is what a project's .sandbox.yml asks of the host: the
+// token commands, git's signing key command, and a git signing key that
+// signs commits/tags through ssh-agent-guard without a popup.
 type hostAccess struct {
 	tokenCommands
+	GitSigningKey        string `json:"gitSigningKey,omitempty"`
 	GitSigningKeyCommand string `json:"gitSigningKeyCommand,omitempty"`
 }
 
-// items are the commands h asks for, each as a hostAccess of its own: what
+// items are the host grants h asks for, each as a hostAccess of its own: what
 // the user approves, and what's stored, is each of them. So a start that
 // uses only some of them - the user's own config has a token command - has
 // nothing new to ask.
@@ -60,6 +62,9 @@ func (h hostAccess) items() []hostAccess {
 	}
 	if c := h.GeminiAPIKeyCommand; c != "" {
 		items = append(items, hostAccess{tokenCommands: tokenCommands{GeminiAPIKeyCommand: c}})
+	}
+	if k := h.GitSigningKey; k != "" {
+		items = append(items, hostAccess{GitSigningKey: k})
 	}
 	if c := h.GitSigningKeyCommand; c != "" {
 		items = append(items, hostAccess{GitSigningKeyCommand: c})
@@ -94,6 +99,9 @@ func (h hostAccess) String() string {
 	if h.GeminiAPIKeyCommand != "" {
 		command("the Gemini API key", h.GeminiAPIKeyCommand)
 	}
+	if h.GitSigningKey != "" {
+		lines = append(lines, "  sign git commits and tags through your ssh agent without a popup, using:\n    "+h.GitSigningKey)
+	}
 	if h.GitSigningKeyCommand != "" {
 		command("git's signing key", h.GitSigningKeyCommand)
 	}
@@ -109,6 +117,14 @@ func (h hostAccess) String() string {
 // .sandbox.yml's it overrides is not asked about.
 func (l *launcher) applyProject(prof profile) (profile, gitSettings, error) {
 	base := gitSettings{FromHost: &l.cfg.Git.FromHost}
+	// Normalize distribution Forgejo host keys up front so they match
+	// .sandbox.yml's normalized keys in without/over and always take precedence.
+	if len(prof.ForgejoTokenCommands) > 0 {
+		var err error
+		if prof.ForgejoTokenCommands, err = forgejoHosts("guards.forgejo.tokenCommands", prof.ForgejoTokenCommands); err != nil {
+			return prof, base, err
+		}
+	}
 	if l.opts.NoProjectConfig {
 		return prof, base, nil
 	}
@@ -118,10 +134,17 @@ func (l *launcher) applyProject(prof profile) (profile, gitSettings, error) {
 	}
 	git := local.Git.over(base)
 	// What the file asks for, whatever the user's config says...
-	asked := hostAccess{tokenCommands: local.tokenCommands, GitSigningKeyCommand: git.SigningKeyCommand}
+	asked := hostAccess{
+		tokenCommands:        local.tokenCommands,
+		GitSigningKey:        git.SigningKey,
+		GitSigningKeyCommand: git.SigningKeyCommand,
+	}
 	// ...and what of it this start uses.
 	used := asked
 	used.tokenCommands = asked.tokenCommands.without(prof.tokenCommands)
+	if !l.cfg.Guards.SSHAgent.Enable {
+		used.GitSigningKey = ""
+	}
 	if err := l.approve(asked, used); err != nil {
 		return prof, base, err
 	}

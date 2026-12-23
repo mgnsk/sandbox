@@ -190,6 +190,40 @@ func TestDelete(t *testing.T) {
 	if _, err := w.get(item); err == nil {
 		t.Error("deleted item read")
 	}
+	// A newly created item gets a fresh object path rather than colliding
+	// with the unexported deleted one.
+	next := w.create(t, "label2", map[string]string{"service": "gh"}, []byte("y"), true)
+	if next == item {
+		t.Errorf("reused deleted item path %s", next)
+	}
+}
+
+// Host.get, delete and properties verify sandbox-project ownership even if
+// a host item path is somehow addressed directly (e.g., path reuse).
+func TestHostVerifiesOwnership(t *testing.T) {
+	w := newWorld(t)
+	hostItem := w.keyring.Put(secretservicetest.Item{
+		Label:      "host secret",
+		Attributes: map[string]string{"service": "gh:github.com"},
+		Value:      []byte("top-secret"),
+	})
+	host, err := ConnectHost(t.Context(), w.host, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer host.Close()
+	if _, err := host.get(hostItem); err != errNoSuchObject {
+		t.Errorf("get host item: %v", err)
+	}
+	if _, err := host.properties(hostItem); err != errNoSuchObject {
+		t.Errorf("properties host item: %v", err)
+	}
+	if err := host.delete(hostItem); err != errNoSuchObject {
+		t.Errorf("delete host item: %v", err)
+	}
+	if len(w.keyring.Items()) != 1 {
+		t.Errorf("host item deleted: %+v", w.keyring.Items())
+	}
 }
 
 // A new sandbox starts a new guard on the same database.

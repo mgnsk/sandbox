@@ -50,19 +50,21 @@ func rules() []rule {
 
 	// Everything but AF_UNIX, AF_INET, AF_INET6 and AF_NETLINK: rarely
 	// audited protocol code (AF_ALG, TIPC, RDS, VSOCK, ...) and the module
-	// autoloading socket() triggers for it. The kernel takes the family as
-	// an int but seccomp sees the full register, so anything with high bits
-	// set lands in the final >= rule and is denied too.
-	var low uint64
-	for _, allowed := range []uint64{unix.AF_UNIX, unix.AF_INET, unix.AF_INET6, unix.AF_NETLINK} {
-		for family := low; family < allowed; family++ {
-			rs = append(rs, rule{"socket", errno(unix.EAFNOSUPPORT),
-				[]libseccomp.ScmpCondition{cond(0, libseccomp.CompareEqual, family)}})
+	// autoloading socket()/socketpair() trigger for it. The kernel takes the
+	// family as an int but seccomp sees the full register, so anything with
+	// high bits set lands in the final >= rule and is denied too.
+	for _, name := range []string{"socket", "socketpair"} {
+		var low uint64
+		for _, allowed := range []uint64{unix.AF_UNIX, unix.AF_INET, unix.AF_INET6, unix.AF_NETLINK} {
+			for family := low; family < allowed; family++ {
+				rs = append(rs, rule{name, errno(unix.EAFNOSUPPORT),
+					[]libseccomp.ScmpCondition{cond(0, libseccomp.CompareEqual, family)}})
+			}
+			low = allowed + 1
 		}
-		low = allowed + 1
+		rs = append(rs, rule{name, errno(unix.EAFNOSUPPORT),
+			[]libseccomp.ScmpCondition{cond(0, libseccomp.CompareGreaterEqual, low)}})
 	}
-	rs = append(rs, rule{"socket", errno(unix.EAFNOSUPPORT),
-		[]libseccomp.ScmpCondition{cond(0, libseccomp.CompareGreaterEqual, low)}})
 
 	// Kernel keyrings aren't fully namespaced; the inherited session keyring
 	// can hold host credentials.

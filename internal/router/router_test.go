@@ -144,6 +144,8 @@ func TestRoutes(t *testing.T) {
 		{"github.com:443", "direct github.com:443: ping"},
 		{"registry.npmjs.org:443", "direct registry.npmjs.org:443: ping"},
 		{"api.github.com:8443", "direct api.github.com:8443: ping"},
+		// IPv6 literals are dialed directly without asking guards.
+		{"[2606:4700:4700::1111]:443", "direct [2606:4700:4700::1111]:443: ping"},
 	} {
 		if status, got := through(t, addr, tc.target, auth); status != "200 Connection Established" || got != tc.want {
 			t.Errorf("%s: %s %q, want %q", tc.target, status, got, tc.want)
@@ -174,6 +176,8 @@ func TestRefusals(t *testing.T) {
 		{"example.com:443", "", "407 Proxy Authentication Required", "proxy authentication required"},
 		{"example.com:443", basic("sandbox", "wrong"), "407 Proxy Authentication Required", ""},
 		{"-bad-.example:443", basic("sandbox", "s3cret"), "400 Bad Request", "bad CONNECT target"},
+		{"[fe80::1%25eth0]:443", basic("sandbox", "s3cret"), "400 Bad Request", "bad CONNECT target"},
+		{"[::1]:0", basic("sandbox", "s3cret"), "400 Bad Request", "bad CONNECT target"},
 		{"down.example:443", basic("sandbox", "s3cret"), "502 Bad Gateway", "connection refused"},
 	} {
 		status, body := through(t, addr, tc.target, tc.auth)

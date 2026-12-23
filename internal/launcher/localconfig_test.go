@@ -46,6 +46,7 @@ git:
 		"git:\n  username: x\n":                                            "field username not found",
 		"git:\n  fromHost: maybe\n":                                        "cannot unmarshal",
 		"git:\n  signingKey: ~/.ssh/id_ed25519\n":                          "must be an ssh public key",
+		"git:\n  signingKey: \"ssh-ed25519 AAAA\\e[31m\"\n":                "control characters",
 		"guards:\n  forgejo:\n    tokenCommands:\n      not a host: x\n":   "not a Forgejo host",
 		"guards:\n  forgejo:\n    tokenCommands:\n      a.example: ''\n":   "is empty",
 		"git:\n  signingKey: " + signingKey + "\n  signingKeyCommand: x\n": "set one",

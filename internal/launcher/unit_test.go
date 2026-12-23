@@ -61,18 +61,20 @@ func TestParseAllowNet(t *testing.T) {
 		return nil, errors.New("no such host")
 	}
 	for spec, want := range map[string]string{
-		"192.168.1.50":    "192.168.1.50/32",
-		"fd00::5":         "fd00::5/128",
-		"::ffff:10.0.0.1": "10.0.0.1/32",
-		"192.168.1.7/24":  "192.168.1.0/24",
-		"FD00::1/8":       "fd00::/8",
-		"192.168.1.*":     "192.168.1.0/24",
-		"192.168.*":       "192.168.0.0/16",
-		"10.*":            "10.0.0.0/8",
-		"10.*.*.*":        "10.0.0.0/8",
-		"tailscale":       "100.64.0.0/10 fd7a:115c:a1e0::/48",
-		"ALL":             "0.0.0.0/0 ::/0",
-		"NAS.lan":         "192.168.1.9/32 10.0.0.9/32 fe80::9/128",
+		"192.168.1.50":           "192.168.1.50/32",
+		"fd00::5":                "fd00::5/128",
+		"::ffff:10.0.0.1":        "10.0.0.1/32",
+		"192.168.1.7/24":         "192.168.1.0/24",
+		"::ffff:192.168.1.7/120": "192.168.1.0/24",
+		"::ffff:10.0.0.0/16":     "::/16",
+		"FD00::1/8":              "fd00::/8",
+		"192.168.1.*":            "192.168.1.0/24",
+		"192.168.*":              "192.168.0.0/16",
+		"10.*":                   "10.0.0.0/8",
+		"10.*.*.*":               "10.0.0.0/8",
+		"tailscale":              "100.64.0.0/10 fd7a:115c:a1e0::/48",
+		"ALL":                    "0.0.0.0/0 ::/0",
+		"NAS.lan":                "192.168.1.9/32 10.0.0.9/32 fe80::9/128",
 		// With ports: those only, tcp unless it says udp.
 		"192.168.100.1:8080":      "192.168.100.1/32:8080/tcp",
 		"192.168.100.1:8000-8100": "192.168.100.1/32:8000-8100/tcp",
@@ -287,7 +289,8 @@ func TestPastaArgv(t *testing.T) {
 	argv := pastaArgv(cfg, nil, nil, host, "/rules", "/args", []string{"init", "x"}, "")
 	opt := func(argv []string, flag string) string { return argv[slices.Index(argv, flag)+1] }
 	for flag, want := range map[string]string{
-		"-T": "none", "-U": "none", "--map-host-loopback": "none", "--map-guest-addr": "none", "-t": "127.0.0.1/1-65535,auto",
+		"-T": "none", "-U": "none", "--map-host-loopback": "none", "--map-guest-addr": "none",
+		"-t": "127.0.0.1/1-65535,auto", "-u": "127.0.0.1/1-65535,auto",
 	} {
 		if got := opt(argv, flag); got != want {
 			t.Errorf("%s %s", flag, got)
@@ -374,6 +377,11 @@ func TestChecks(t *testing.T) {
 		"/run/user/7":       "host state in $XDG_RUNTIME_DIR",
 		"/run/user/7/gnupg": "host state in $XDG_RUNTIME_DIR",
 		"/nix":              "it contains /nix",
+		"/bin":              "it contains /bin",
+		"/usr":              "it contains /usr",
+		"/usr/bin":          "it contains /usr/bin",
+		"/lib":              "it contains /lib",
+		"/lib64":            "it contains /lib64",
 	} {
 		if err := checkSystem(cwd, "/run/user/7"); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", cwd, err)
@@ -413,10 +421,17 @@ func TestProjectRoot(t *testing.T) {
 }
 
 // How volume dirs are named must never change: existing volumes stay in
-// use.
+// use. Deep paths are truncated to fit Linux's 255-byte NAME_MAX while
+// preserving the full-path hash.
 func TestVolumeName(t *testing.T) {
 	if got := volumeName("/home/u/p"); got != "_home_u_p-60ad706f" {
 		t.Errorf("volumeName = %q", got)
+	}
+	deepA := "/home/u/" + strings.Repeat("segment/", 40) + "a"
+	deepB := "/home/u/" + strings.Repeat("segment/", 40) + "b"
+	a, b := volumeName(deepA), volumeName(deepB)
+	if len(a) > 255 || len(b) > 255 || a == b {
+		t.Errorf("deep volume names: %d %q vs %d %q", len(a), a, len(b), b)
 	}
 }
 

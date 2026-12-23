@@ -73,7 +73,6 @@ func baseArgs(cfg *config, env map[string]string) bwrapArgs {
 		"--dev", "/dev",
 		"--proc", "/proc",
 		"--tmpfs", "/tmp",
-		"--tmpfs", env["XDG_RUNTIME_DIR"],
 	)
 	// Read-only is enough for builds to land in the host store: the
 	// daemon socket stays connectable on a ro mount, and the host's
