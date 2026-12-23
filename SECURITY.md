@@ -174,8 +174,8 @@ behalf: the guards' proxies reach only their own hosts, but a fixed-output
 derivation built through the nix daemon fetches from the host's network,
 the LAN included (see "Nix daemon").
 
-The GitHub and Forgejo guards' proxies are mapped the same way, on ports
-picked at start; they take only requests carrying their per-launch secret.
+The GitHub, Forgejo and Gemini guards' proxies are mapped the same way, on
+ports picked at start; they take only requests carrying their per-launch secret.
 
 A listed port hands the sandbox whatever that service allows to any local
 client - an adb server gives a shell on every attached device - so list it
@@ -267,16 +267,16 @@ only has the placeholder).
 
 ## The router
 
-With a GitHub or Forgejo token command set, `sandbox-bin init` starts the router
-inside, before the command, in a session of its own (so a Ctrl-C to the
+With a GitHub, Forgejo or Gemini token command set, `sandbox-bin init` starts
+the router inside, before the command, in a session of its own (so a Ctrl-C to the
 command doesn't stop it). It listens on the sandbox's loopback, and every
 process gets it as `HTTPS_PROXY`, with a random per-start secret in the URL:
 ports bound inside are forwarded to the host's loopback, so without it any
 host process could use the guards' tokens through the router.
 
-It only answers `CONNECT`, and opens the tunnel one of three ways: chained
-to gh-api-proxy (the GitHub API hosts), chained to forgejo-api-proxy (hosts
-that guard takes), or dialed by itself, from inside, over the sandbox's own
+It only answers `CONNECT`, and opens the tunnel one of four ways: chained
+to gh-api-proxy (the GitHub API hosts), to gemini-api-proxy (the Gemini API's
+host) or to forgejo-api-proxy (hosts that guard takes), or dialed by itself, from inside, over the sandbox's own
 network. The guards still see only their own hosts, so routing every client
 through it adds no way out to the host: what it dials, the client could have
 dialed itself.
@@ -287,7 +287,7 @@ Clients that ignore `HTTPS_PROXY` bypass it, and reach the APIs without a
 token.
 
 It runs as the sandbox's user, so code inside can kill or replace it; that
-breaks the GitHub and Forgejo APIs for proxy-aware clients until the next
+breaks the GitHub, Forgejo and Gemini APIs for proxy-aware clients until the next
 start, and gains nothing a client couldn't already do with the guards' URLs.
 
 ## Forgejo: fj runs inside, the token stays outside
@@ -333,7 +333,7 @@ it, so the sandbox makes the usual ways fail and reports the rest:
   among the project's items in the host keyring (when it's unlocked), with
   the commands to remove them.
 
-The GitHub and Forgejo tokens, and the Claude API key, come from shell
+The GitHub and Forgejo tokens, and the Claude and Gemini API keys, come from shell
 commands the launcher runs on the host at each start, with bash from the store, the user's environment
 (their `PATH`, so a secret manager's CLI is their own) and terminal (so it
 can prompt). Each command's output must be a valid token; the launcher hands
@@ -390,6 +390,29 @@ in the store, first on `PATH`; a project's dev shell can put another
 `claude` before it inside `nix develop`, which runs with the same managed
 config. None of it is a boundary: the guards don't depend on what Claude
 Code does.
+
+## Antigravity CLI: a login inside, or an API key outside
+
+By default agy is signed in inside, per project, with a login that anything
+in that sandbox can read and use elsewhere until it's revoked, as with
+Claude Code.
+
+A Gemini API key command (`guards.geminiApiKey.tokenCommand`, see "Token
+commands") keeps an API key outside instead, in the memory of
+gemini-api-proxy (`internal/geminiproxy`) on the host. It's reached like
+gh-api-proxy: the router chains `CONNECT`s for
+`generativelanguage.googleapis.com` to it, and it reads them with a
+certificate from a CA of its own that can sign for that host only. Inside,
+`GEMINI_API_KEY` is a placeholder. Per request the proxy:
+
+- forwards only the models' list and their `generateContent`,
+  `streamGenerateContent` and `countTokens` methods - not the Files, Caching
+  or Batch APIs the key could also reach;
+- drops the client's `Authorization`, `x-goog-api-key` and `key` parameter,
+  and adds the real key.
+
+There are no popups, so as with the Claude API key anything in the sandbox
+can use the key while the sandbox runs, but can't take it away.
 
 ## Opening URLs: http(s) only, behind a popup
 

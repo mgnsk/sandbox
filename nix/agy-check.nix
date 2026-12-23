@@ -16,10 +16,7 @@ let
               antigravity = {
                 enable = true;
                 rules = "antigravity rules";
-                settings = {
-                  modelProvider = "gemini";
-                }
-                // settings;
+                inherit settings;
               };
             }
           ];
@@ -37,7 +34,9 @@ pkgs.runCommand "sandbox-agy-check"
     ];
   }
   ''
-    export GEMINI_API_KEY=placeholder GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:8080
+    # The placeholder of guards.geminiApiKey, which has the wrapper put agy on
+    # the key.
+    export GEMINI_API_KEY=sandbox-placeholder GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:8080
 
     # run AGY COMMAND: a session in which the model runs COMMAND. Leaves the
     # requests in requests.json and the command's result in result.

@@ -434,7 +434,8 @@ func (inv *invocation) tcpPorts() string {
 	env := inv.setenv()
 	var ports []string
 	for _, port := range strings.Split(inv.pastaOpt("-T"), ",") {
-		if !strings.HasSuffix(env["SANDBOX_GH_PROXY"], ":"+port) && !strings.HasSuffix(env["SANDBOX_FJ_PROXY"], ":"+port) {
+		if !strings.HasSuffix(env["SANDBOX_GH_PROXY"], ":"+port) && !strings.HasSuffix(env["SANDBOX_FJ_PROXY"], ":"+port) &&
+			!strings.HasSuffix(env["SANDBOX_GEMINI_PROXY"], ":"+port) {
 			ports = append(ports, port)
 		}
 	}

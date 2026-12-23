@@ -133,6 +133,11 @@ let
           own = l.guards.claudeApiKey.tokenCommand or null;
         in
         if own != null then own else cfg.guards.claudeApiKey.tokenCommand;
+      geminiApiKeyCommand =
+        let
+          own = l.guards.geminiApiKey.tokenCommand or null;
+        in
+        if own != null then own else cfg.guards.geminiApiKey.tokenCommand;
       githubTokenCommand =
         let
           own = l.guards.github.tokenCommand or null;

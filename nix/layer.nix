@@ -86,6 +86,19 @@ in
         `apiKeyHelper` set to `echo sandbox-placeholder`. ${note}
       '';
     };
+    geminiApiKey.tokenCommand = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "op read op://Employee/Gemini/credential";
+      description = ''
+        A shell command that prints a Gemini API key, run like
+        guards.github.tokenCommand. With one, Gemini API requests from
+        inside go through a host proxy that adds the key, and
+        $GEMINI_API_KEY is a placeholder. antigravity.enable's agy uses it
+        then, in place of a Google sign-in inside; another needs
+        `modelProvider` set to `gemini`. ${note}
+      '';
+    };
   };
 
   hostPortsOption =

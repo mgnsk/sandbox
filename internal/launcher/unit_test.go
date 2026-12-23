@@ -558,16 +558,16 @@ func TestHostAccessString(t *testing.T) {
 // already sets is neither asked about nor run.
 func TestTokenCommandsPrecedence(t *testing.T) {
 	mine := tokenCommands{GitHubTokenCommand: "mine", ForgejoTokenCommands: map[string]string{"a.example": "mine-a"}}
-	local := tokenCommands{ClaudeAPIKeyCommand: "local-claude", ForgejoTokenCommands: map[string]string{"b.example": "local-b"}}
-	theirs := tokenCommands{GitHubTokenCommand: "theirs", ClaudeAPIKeyCommand: "theirs-claude",
+	local := tokenCommands{ClaudeAPIKeyCommand: "local-claude", GeminiAPIKeyCommand: "local-gemini", ForgejoTokenCommands: map[string]string{"b.example": "local-b"}}
+	theirs := tokenCommands{GitHubTokenCommand: "theirs", ClaudeAPIKeyCommand: "theirs-claude", GeminiAPIKeyCommand: "theirs-gemini",
 		ForgejoTokenCommands: map[string]string{"a.example": "theirs-a", "b.example": "theirs-b", "c.example": "theirs-c"}}
 	project := local.over(theirs)
-	if project.GitHubTokenCommand != "theirs" || project.ClaudeAPIKeyCommand != "local-claude" ||
+	if project.GitHubTokenCommand != "theirs" || project.ClaudeAPIKeyCommand != "local-claude" || project.GeminiAPIKeyCommand != "local-gemini" ||
 		!maps.Equal(project.ForgejoTokenCommands, map[string]string{"a.example": "theirs-a", "b.example": "local-b", "c.example": "theirs-c"}) {
 		t.Errorf("the project's: %+v", project)
 	}
 	asked := project.without(mine)
-	if asked.GitHubTokenCommand != "" || asked.ClaudeAPIKeyCommand != "local-claude" ||
+	if asked.GitHubTokenCommand != "" || asked.ClaudeAPIKeyCommand != "local-claude" || asked.GeminiAPIKeyCommand != "local-gemini" ||
 		!maps.Equal(asked.ForgejoTokenCommands, map[string]string{"b.example": "local-b", "c.example": "theirs-c"}) {
 		t.Errorf("left to approve: %+v", asked)
 	}
@@ -575,7 +575,7 @@ func TestTokenCommandsPrecedence(t *testing.T) {
 		t.Error("an argument changed")
 	}
 	got := mine.over(asked)
-	if got.GitHubTokenCommand != "mine" || got.ClaudeAPIKeyCommand != "local-claude" ||
+	if got.GitHubTokenCommand != "mine" || got.ClaudeAPIKeyCommand != "local-claude" || got.GeminiAPIKeyCommand != "local-gemini" ||
 		!maps.Equal(got.ForgejoTokenCommands, map[string]string{"a.example": "mine-a", "b.example": "local-b", "c.example": "theirs-c"}) {
 		t.Errorf("used: %+v", got)
 	}

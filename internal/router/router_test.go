@@ -16,7 +16,7 @@ import (
 	"github.com/mgnsk/sandbox/internal/apiproxy"
 )
 
-// fakeNet is the network the router dials in a test: the two guards (by
+// fakeNet is the network the router dials in a test: the guards (by
 // their URL hosts) and every other address, each answering in its own way.
 type fakeNet struct {
 	t       *testing.T
@@ -32,6 +32,8 @@ func (n *fakeNet) dial(_ context.Context, _, addr string) (net.Conn, error) {
 		go n.guard(server, "gh", nil)
 	case "fj.guard:1":
 		go n.guard(server, "fj", n.fjHosts)
+	case "gemini.guard:1":
+		go n.guard(server, "gemini", nil)
 	case "down.example:443":
 		client.Close()
 		server.Close()
@@ -77,12 +79,13 @@ func basic(user, password string) string {
 	return "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+password))
 }
 
-// start runs a router with both guards on a real loopback listener.
+// start runs a router with all the guards on a real loopback listener.
 func start(t *testing.T, n *fakeNet) string {
 	t.Helper()
 	gh, _ := url.Parse("http://sandbox:ghsecret@gh.guard:1")
 	fj, _ := url.Parse("http://sandbox:fjsecret@fj.guard:1")
-	r := &Router{Secret: "s3cret", GitHub: gh, Forgejo: fj, Dial: n.dial}
+	gemini, _ := url.Parse("http://sandbox:geminisecret@gemini.guard:1")
+	r := &Router{Secret: "s3cret", GitHub: gh, Forgejo: fj, Gemini: gemini, Dial: n.dial}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -131,6 +134,9 @@ func TestRoutes(t *testing.T) {
 		// The GitHub API hosts go to gh-api-proxy, never asking Forgejo's.
 		{"api.github.com:443", "gh api.github.com:443: ping"},
 		{"uploads.github.com:443", "gh uploads.github.com:443: ping"},
+		// The Gemini API's to gemini-api-proxy, and no other of Google's.
+		{"generativelanguage.googleapis.com:443", "gemini generativelanguage.googleapis.com:443: ping"},
+		{"oauth2.googleapis.com:443", "direct oauth2.googleapis.com:443: ping"},
 		// A host the Forgejo guard has a token for goes there.
 		{"codeberg.org:443", "fj codeberg.org:443: ping"},
 		// Everything else is dialed from here, github.com included (git
@@ -150,6 +156,8 @@ func TestRoutes(t *testing.T) {
 	want := []string{
 		"gh api.github.com:443 " + basic("sandbox", "ghsecret"),
 		"gh uploads.github.com:443 " + basic("sandbox", "ghsecret"),
+		"gemini generativelanguage.googleapis.com:443 " + basic("sandbox", "geminisecret"),
+		"fj oauth2.googleapis.com:443 " + basic("sandbox", "fjsecret"),
 		"fj codeberg.org:443 " + basic("sandbox", "fjsecret"),
 		"fj github.com:443 " + basic("sandbox", "fjsecret"),
 		"fj registry.npmjs.org:443 " + basic("sandbox", "fjsecret"),
@@ -215,6 +223,7 @@ func TestCommandEnv(t *testing.T) {
 		"PATH=/bin",
 		"SANDBOX_GH_PROXY=http://sandbox:x@127.0.0.1:1",
 		"SANDBOX_FJ_PROXY=http://sandbox:y@127.0.0.1:2",
+		"SANDBOX_GEMINI_PROXY=http://sandbox:g@127.0.0.1:4",
 		"SANDBOX_CA_FILE=/run/ca.pem",
 		"SSL_CERT_FILE=/etc/ssl/bundle.crt",
 		"NO_PROXY=.corp",

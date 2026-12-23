@@ -404,6 +404,19 @@ func (g *guards) forgejo(ctx context.Context, a *bwrapArgs, hostTokens map[strin
 	return nil
 }
 
+// geminiAPI: the same for the Gemini API, with a placeholder in the variable
+// its clients read: gemini-api-proxy adds key, held only in its memory.
+// antigravity.enable's agy goes by the placeholder to use the key at all.
+func (g *guards) geminiAPI(ctx context.Context, a *bwrapArgs, key string) error {
+	url, err := g.httpsProxy(ctx, "gemini-api-proxy", []byte(key))
+	if err != nil {
+		return err
+	}
+	a.setenv("SANDBOX_GEMINI_PROXY", url)
+	a.setenv("GEMINI_API_KEY", "sandbox-placeholder")
+	return nil
+}
+
 // caBundle: the system CA bundle plus the HTTPS-intercepting guards' CAs,
 // as SANDBOX_CA_FILE, which init makes every client's SSL_CERT_FILE (and
 // NIX_SSL_CERT_FILE, NODE_EXTRA_CA_CERTS, REQUESTS_CA_BUNDLE). Only connections the router

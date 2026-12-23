@@ -37,6 +37,9 @@ type localConfigFile struct {
 		ClaudeAPIKey struct {
 			TokenCommand string `yaml:"tokenCommand"`
 		} `yaml:"claudeApiKey"`
+		GeminiAPIKey struct {
+			TokenCommand string `yaml:"tokenCommand"`
+		} `yaml:"geminiApiKey"`
 	} `yaml:"guards"`
 	Git struct {
 		FromHost          *bool  `yaml:"fromHost"`
@@ -79,6 +82,7 @@ func parseLocalConfig(data []byte) (localConfig, error) {
 			GitHubTokenCommand:   f.Guards.GitHub.TokenCommand,
 			ForgejoTokenCommands: f.Guards.Forgejo.TokenCommands,
 			ClaudeAPIKeyCommand:  f.Guards.ClaudeAPIKey.TokenCommand,
+			GeminiAPIKeyCommand:  f.Guards.GeminiAPIKey.TokenCommand,
 		},
 		Git: gitSettings{
 			UserName:          strings.TrimSpace(f.Git.UserName),

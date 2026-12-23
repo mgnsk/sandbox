@@ -1,6 +1,7 @@
 // Package apiproxy is the proxy behind the sandbox's API guards
-// (gh-api-proxy, forgejo-api-proxy, claude-api-proxy). Each guard runs on the
-// host and holds the real token, which never enters the sandbox. Clients
+// (gh-api-proxy, forgejo-api-proxy, claude-api-proxy, gemini-api-proxy). Each
+// guard runs on the host and holds the real token, which never enters the
+// sandbox. Clients
 // inside reach it one of two ways:
 //
 //   - Serve: plain HTTP over a private unix socket the launcher binds in,
@@ -17,8 +18,8 @@
 //   - refuses hosts and paths the guard doesn't allow;
 //   - forwards reads as they are, and holds writes for the user's approval
 //     in a popup (the guard decides what counts as a write);
-//   - drops the client's Authorization (and any other credential header the
-//     guard names) and adds the guard's own, then relays the request to the
+//   - drops the client's Authorization (and any other credential header or
+//     query parameter the guard names) and adds the guard's own, then relays the request to the
 //     real host over HTTPS.
 package apiproxy
 
@@ -92,6 +93,8 @@ type Guard struct {
 	// DropHeaders are client headers dropped besides Authorization: ones
 	// carrying credentials the guard replaces.
 	DropHeaders []string
+	// DropQuery are the same among the query's parameters.
+	DropQuery []string
 }
 
 // Route is where a request goes: the real host, and the headers that
@@ -277,6 +280,14 @@ func (p *Proxy) init() {
 				pr.Out.Header.Del(name)
 			}
 			maps.Copy(pr.Out.Header, route.Header)
+			// Encoded again, which sorts it, only when there's one to drop.
+			query := pr.Out.URL.Query()
+			for _, name := range p.DropQuery {
+				if query.Has(name) {
+					query.Del(name)
+					pr.Out.URL.RawQuery = query.Encode()
+				}
+			}
 		},
 		Transport: transport,
 		// Each read written at once, so event streams aren't held back.
