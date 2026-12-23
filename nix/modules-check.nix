@@ -165,6 +165,12 @@ runCommand "sandbox-modules-check" { nativeBuildInputs = [ jq ]; } ''
   tail -1 "$plugin/rules/AGENTS.md" | grep -qx 'antigravity rules'
   jq -e '.mcp.enabled == false' ${etc."antigravity/admin_settings.json"}
   ! grep -qx -- --settings <<<"$(${lib.getExe agyBare})"
+  # On the Gemini API guard's placeholder: agy uses the key.
+  jq -e '. == {agentMode: "plan", modelProvider: "gemini"}' \
+    "$(GEMINI_API_KEY=sandbox-placeholder ${lib.getExe agy} | sed -n 3p)"
+  jq -e '. == {modelProvider: "gemini"}' \
+    "$(GEMINI_API_KEY=sandbox-placeholder ${lib.getExe agyBare} | sed -n 3p)"
+  ! grep -qx -- --settings <<<"$(GEMINI_API_KEY=own ${lib.getExe agyBare})"
 
   # The hooks, in each agent's format: the call's command in, a denial out.
   hooks=$(jq -r '.sandbox.PreToolUse[0].hooks[].command' "$plugin/hooks.json")

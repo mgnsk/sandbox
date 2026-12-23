@@ -21,6 +21,7 @@ import (
 const (
 	GitHubEnv  = "SANDBOX_GH_PROXY"
 	ForgejoEnv = "SANDBOX_FJ_PROXY"
+	GeminiEnv  = "SANDBOX_GEMINI_PROXY"
 	CAFileEnv  = "SANDBOX_CA_FILE"
 	secretEnv  = "SANDBOX_ROUTER_SECRET"
 )
@@ -36,7 +37,7 @@ const (
 // namespace ends.
 func Start(environ []string) ([]string, error) {
 	env := envMap(environ)
-	if env[GitHubEnv] == "" && env[ForgejoEnv] == "" {
+	if env[GitHubEnv] == "" && env[ForgejoEnv] == "" && env[GeminiEnv] == "" {
 		return environ, nil
 	}
 	ln, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -55,6 +56,7 @@ func Start(environ []string) ([]string, error) {
 		secretEnv + "=" + secret,
 		GitHubEnv + "=" + env[GitHubEnv],
 		ForgejoEnv + "=" + env[ForgejoEnv],
+		GeminiEnv + "=" + env[GeminiEnv],
 	}
 	cmd.ExtraFiles = []*os.File{file}
 	cmd.Stderr = os.Stderr
@@ -88,7 +90,7 @@ func commandEnv(environ []string, proxy string) []string {
 	out := make([]string, 0, len(environ)+len(set))
 	for _, kv := range environ {
 		name, _, _ := strings.Cut(kv, "=")
-		if _, replaced := set[name]; replaced || name == GitHubEnv || name == ForgejoEnv {
+		if _, replaced := set[name]; replaced || name == GitHubEnv || name == ForgejoEnv || name == GeminiEnv {
 			continue
 		}
 		out = append(out, kv)
@@ -124,7 +126,7 @@ func Main() error {
 	if r.Secret == "" {
 		return errors.New("no " + secretEnv + " (sandbox-bin init starts the router)")
 	}
-	for name, dst := range map[string]**url.URL{GitHubEnv: &r.GitHub, ForgejoEnv: &r.Forgejo} {
+	for name, dst := range map[string]**url.URL{GitHubEnv: &r.GitHub, ForgejoEnv: &r.Forgejo, GeminiEnv: &r.Gemini} {
 		if value := os.Getenv(name); value != "" {
 			u, err := url.Parse(value)
 			if err != nil {

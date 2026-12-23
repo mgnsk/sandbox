@@ -656,6 +656,32 @@ func TestClaudeAPIKey(t *testing.T) {
 	}
 }
 
+const geminiKey = "AIzaSyKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+
+// A Gemini API key command starts its guard, here one of .sandbox.yml's
+// once approved; the key itself is on no command line.
+func TestGeminiAPIKey(t *testing.T) {
+	h := newHarness(t)
+	h.withLocal("guards:\n  geminiApiKey:\n    tokenCommand: echo " + geminiKey + "\n")
+	p := h.pty(nil)
+	if !strings.Contains(p.expect("Allow? [y/N] "), "for the Gemini API key:") {
+		t.Error("not shown")
+	}
+	p.send("y\r")
+	r := p.wait()
+	if env := r.pasta(t).setenv(); r.code != 0 || env["SANDBOX_GEMINI_PROXY"] == "" || env["GEMINI_API_KEY"] != "sandbox-placeholder" {
+		t.Errorf("%d %q", r.code, r.stdout)
+	}
+	for _, e := range r.log {
+		if strings.Contains(strings.Join(e.Raw, " "), geminiKey) {
+			t.Errorf("the key in %q", e.Raw)
+		}
+	}
+	h.withLocal("")
+	h.cfg.Default.GeminiAPIKeyCommand = "echo 'x y'"
+	h.run("", nil).refused(t, "guards.geminiApiKey.tokenCommand (echo 'x y') didn't print a token")
+}
+
 // Token commands: the user's config's run as they are; .sandbox.yml's only
 // once approved on the terminal, asked once and again when they change.
 // Either way the token reaches the guard, and a failing command stops the
@@ -844,12 +870,15 @@ func TestAGuardThatExitsStopsTheStart(t *testing.T) {
 // The proxy URL carries the secret the guard checks, its port is mapped
 // in, and its CA is in the bundle gh/fj inside trust.
 func TestHTTPSProxyGuards(t *testing.T) {
-	for name, variable := range map[string]string{"github": "SANDBOX_GH_PROXY", "forgejo": "SANDBOX_FJ_PROXY"} {
+	for name, variable := range map[string]string{"github": "SANDBOX_GH_PROXY", "forgejo": "SANDBOX_FJ_PROXY", "gemini": "SANDBOX_GEMINI_PROXY"} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)
-			if name == "forgejo" {
+			switch name {
+			case "forgejo":
 				h.cfg.Default.ForgejoTokenCommands = map[string]string{"forgejo.example": "echo forgejo-token"}
-			} else {
+			case "gemini":
+				h.cfg.Default.GeminiAPIKeyCommand = "echo " + geminiKey
+			default:
 				h.cfg.Default.GitHubTokenCommand = "echo github_pat_" + strings.Repeat("t", 30)
 			}
 			h.cfg.HostPorts = []string{"5037"}
@@ -863,7 +892,8 @@ func TestHTTPSProxyGuards(t *testing.T) {
 				t.Errorf("%q %q", inv.pastaOpt("-T"), fields)
 			}
 			env := inv.setenv()
-			if env["SANDBOX_CA_FILE"] != h.runtime+"/sandbox-ca.pem" || name == "github" && !strings.HasPrefix(env["GH_TOKEN"], "sandbox-placeholder-") {
+			if env["SANDBOX_CA_FILE"] != h.runtime+"/sandbox-ca.pem" || name == "github" && !strings.HasPrefix(env["GH_TOKEN"], "sandbox-placeholder-") ||
+				(env["GEMINI_API_KEY"] == "sandbox-placeholder") != (name == "gemini") {
 				t.Errorf("%v", env)
 			}
 			// The guard's secret is no argument of pasta or bwrap, which any

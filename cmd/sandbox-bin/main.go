@@ -15,6 +15,7 @@ import (
 
 	"github.com/mgnsk/sandbox/internal/claudeproxy"
 	"github.com/mgnsk/sandbox/internal/forgejoproxy"
+	"github.com/mgnsk/sandbox/internal/geminiproxy"
 	"github.com/mgnsk/sandbox/internal/ghproxy"
 	"github.com/mgnsk/sandbox/internal/guard"
 	"github.com/mgnsk/sandbox/internal/initcmd"
@@ -108,6 +109,10 @@ func root() *cli.Command {
 			guardCommand("claude-api-proxy", "the Claude API, with the key the launcher pipes in",
 				nil, func(ctx context.Context, _ []string) error {
 					return claudeproxy.Run(ctx)
+				}),
+			guardCommand("gemini-api-proxy", "the Gemini API, with the key the launcher pipes in",
+				nil, func(ctx context.Context, _ []string) error {
+					return geminiproxy.Run(ctx)
 				}),
 			guardCommand("wayland-guard", "report wl-veil's socket to the launcher (started by wl-veil)",
 				nil, func(ctx context.Context, _ []string) error {

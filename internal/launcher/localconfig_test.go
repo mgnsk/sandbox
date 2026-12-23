@@ -17,6 +17,8 @@ guards:
     tokenCommand: op read "op://Employee/GitHub/token"
   claudeApiKey:
     tokenCommand: 'op read op://Employee/Claude/key'
+  geminiApiKey:
+    tokenCommand: op read op://Employee/Gemini/key
   forgejo:
     tokenCommands:
       Codeberg.org: op read op://Employee/Codeberg/token
@@ -29,6 +31,7 @@ git:
 		t.Fatal(err)
 	}
 	if c.GitHubTokenCommand != `op read "op://Employee/GitHub/token"` || c.ClaudeAPIKeyCommand != "op read op://Employee/Claude/key" ||
+		c.GeminiAPIKeyCommand != "op read op://Employee/Gemini/key" ||
 		!maps.Equal(c.ForgejoTokenCommands, map[string]string{"codeberg.org": "op read op://Employee/Codeberg/token"}) ||
 		c.Git.UserName != "Some One" || c.Git.UserEmail != "some.one@example.com" || c.Git.SigningKey != signingKey ||
 		c.Git.FromHost == nil || *c.Git.FromHost {

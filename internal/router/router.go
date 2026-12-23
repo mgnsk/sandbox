@@ -6,6 +6,7 @@
 //
 //   - to the GitHub API hosts (ghproxy.TokenHosts), by chaining the CONNECT
 //     to gh-api-proxy on the host;
+//   - to the Gemini API's (geminiproxy.Host), the same to gemini-api-proxy;
 //   - to any other host, first by asking forgejo-api-proxy, which takes the
 //     hosts it holds a token for and answers apiproxy.StatusNotHandled for
 //     the rest;
@@ -37,6 +38,7 @@ import (
 	"time"
 
 	"github.com/mgnsk/sandbox/internal/apiproxy"
+	"github.com/mgnsk/sandbox/internal/geminiproxy"
 	"github.com/mgnsk/sandbox/internal/ghproxy"
 	"github.com/mgnsk/sandbox/internal/hostname"
 )
@@ -48,9 +50,9 @@ const headTimeout = 60 * time.Second
 type Router struct {
 	// Secret is what clients send as Proxy-Authorization (user "sandbox").
 	Secret string
-	// GitHub and Forgejo are the guards' proxy URLs, secret included; nil
+	// GitHub, Forgejo and Gemini are the guards' proxy URLs, secret included; nil
 	// for a guard that's off.
-	GitHub, Forgejo *url.URL
+	GitHub, Forgejo, Gemini *url.URL
 	// Dial reaches guards and hosts; a net.Dialer if nil.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
 }
@@ -109,6 +111,10 @@ func (r *Router) connect(w http.ResponseWriter, req *http.Request) {
 func (r *Router) route(ctx context.Context, target, name, port string) (net.Conn, int, string) {
 	if r.GitHub != nil && port == "443" && slices.Contains(ghproxy.TokenHosts, name) {
 		conn, status, message := r.chain(ctx, r.GitHub, target)
+		return conn, status, message
+	}
+	if r.Gemini != nil && port == "443" && name == geminiproxy.Host {
+		conn, status, message := r.chain(ctx, r.Gemini, target)
 		return conn, status, message
 	}
 	if r.Forgejo != nil {

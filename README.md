@@ -49,6 +49,7 @@ What you get, per project:
   | [GitHub API](#github-and-forgejo) | `gh` or any client, on a token from a token command | for writes |
   | [Forgejo APIs](#github-and-forgejo) (opt-in) | the same, per instance | for writes |
   | [Claude API](#claude-api-key) (opt-in) | Claude Code on an API key held outside | never |
+  | [Gemini API](#gemini-api-key) (opt-in) | `agy` or any client, on an API key held outside | never |
   | open URL | `xdg-open` for http(s) URLs, in the host's browser | always |
   | [Wayland](#wayland) (opt-in) | windows on your display, through a filtering proxy | never |
   | Secret Service | libsecret for tools inside, kept apart per project in your keyring | never |
@@ -249,6 +250,8 @@ guards:
       codeberg.org: op read op://Employee/Codeberg/token
   claudeApiKey:
     tokenCommand: op read op://Employee/Claude/credential
+  geminiApiKey:
+    tokenCommand: op read op://Employee/Gemini/credential
 git:
   fromHost: true          # name, email and signing key from the host's git config
   userName: Some One
@@ -382,6 +385,9 @@ so agy goes without it, and without the auto mode that depends on it: it
 asks before each command, unless `settings.toolPermission` is
 `"always-proceed"` or `settings.permissions.allow` has a rule for it.
 
+agy signs in with Google inside, once per project, or runs on a
+[Gemini API key](#gemini-api-key) held outside.
+
 ### VS Code
 
 `vscode.enable` puts `code` in every project, and turns the
@@ -493,6 +499,27 @@ before, run `/logout` there so that login doesn't stay in the volume.
 A subscription login can't go through the proxy: Anthropic doesn't allow
 tools to hold claude.ai credentials. A [profile](#profiles) can set the
 command, so some projects use a key while others log in.
+
+### Gemini API key
+
+The same for the Gemini API, which the [Antigravity CLI](#antigravity-cli)
+runs on in place of a Google sign-in inside:
+
+```nix
+guards.geminiApiKey.tokenCommand = "op read op://Employee/Gemini/credential";
+```
+
+Create a key for the project in
+[Google AI Studio](https://aistudio.google.com/apikey), set the command and
+run `agy` as usual. `GEMINI_API_KEY` inside is a placeholder, which any other
+client of the Gemini API can use too; the proxy passes on the models' list,
+generation and token counting only. An agy of another kind needs
+`modelProvider` set to `"gemini"` in its settings. If the project is signed in
+inside already, run `/logout` there before you set the command, so that login
+doesn't stay in the volume.
+
+On a key, usage is billed to the key's project, not a Google AI plan, and agy
+goes without what needs an account, like remote control and voice.
 
 ### SSH agent
 

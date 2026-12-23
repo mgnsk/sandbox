@@ -58,6 +58,9 @@ func (h hostAccess) items() []hostAccess {
 	if c := h.ClaudeAPIKeyCommand; c != "" {
 		items = append(items, hostAccess{tokenCommands: tokenCommands{ClaudeAPIKeyCommand: c}})
 	}
+	if c := h.GeminiAPIKeyCommand; c != "" {
+		items = append(items, hostAccess{tokenCommands: tokenCommands{GeminiAPIKeyCommand: c}})
+	}
 	if c := h.GitSigningKeyCommand; c != "" {
 		items = append(items, hostAccess{GitSigningKeyCommand: c})
 	}
@@ -87,6 +90,9 @@ func (h hostAccess) String() string {
 	}
 	if h.ClaudeAPIKeyCommand != "" {
 		command("Claude Code's API key", h.ClaudeAPIKeyCommand)
+	}
+	if h.GeminiAPIKeyCommand != "" {
+		command("the Gemini API key", h.GeminiAPIKeyCommand)
 	}
 	if h.GitSigningKeyCommand != "" {
 		command("git's signing key", h.GitSigningKeyCommand)

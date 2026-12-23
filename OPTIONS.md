@@ -152,6 +152,19 @@ Example:
 }
 ```
 
+### `guards.geminiApiKey.tokenCommand`
+
+A shell command that prints a Gemini API key, run like
+guards.github.tokenCommand. With one, Gemini API requests from
+inside go through a host proxy that adds the key, and
+$GEMINI_API_KEY is a placeholder. antigravity.enable's agy uses it
+then, in place of a Google sign-in inside; another needs
+`modelProvider` set to `gemini`. Trusted, as your config: run without asking, and it wins over a project's .sandbox.yml, whose commands run only once you approve them. A profile can set its own.
+
+- Type: `null or string`
+- Default: `null`
+- Example: `"op read op://Employee/Gemini/credential"`
+
 ### `guards.github.tokenCommand`
 
 A shell command that prints the GitHub token, e.g. from a secret

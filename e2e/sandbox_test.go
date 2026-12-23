@@ -933,7 +933,7 @@ func TestTheSeccompFilterIsApplied(t *testing.T) {
 
 // -- cleanup --
 
-var guardNames = []string{"ssh-agent-guard", "gh-api-proxy", "forgejo-api-proxy", "claude-api-proxy", "secret-service-guard", "open-url-guard", "dbus-daemon"}
+var guardNames = []string{"ssh-agent-guard", "gh-api-proxy", "forgejo-api-proxy", "claude-api-proxy", "gemini-api-proxy", "secret-service-guard", "open-url-guard", "dbus-daemon"}
 
 // guardPids are the running guards', by their sandbox-bin subcommand or,
 // for the bus, argv[0].

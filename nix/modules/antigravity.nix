@@ -14,13 +14,9 @@
 # link or disable the plugin until the next run. Only admin_settings.json,
 # at /etc/antigravity, is out of the sandbox's reach.
 #
-# TODO: a Gemini API key guard like guards.claudeApiKey; until then agy
-# logs in inside. Either agy takes modelProvider "gemini" with
-# GEMINI_API_KEY and GOOGLE_GEMINI_BASE_URL, or gateway mode in
-# admin_settings.json (gateway.enabled, gateway.url at the router,
-# AGY_LLM_GATEWAY_API_KEY a placeholder) sends all model traffic there,
-# without a Google sign-in; either way a host proxy adds the real key. Never
-# gateway.apiKey: /etc is readable inside. Drop this once that guard exists.
+# With the Gemini API guard (guards.geminiApiKey), whose placeholder is in
+# $GEMINI_API_KEY, the wrapper also sets modelProvider: agy goes by the key
+# only then, and wants a Google sign-in otherwise.
 {
   config,
   lib,
@@ -72,7 +68,7 @@ let
   }
   // lib.mapAttrs' (n: p: lib.nameValuePair "sandbox-${n}" p) cfg.plugins;
 
-  settingsFile = json.generate "antigravity-settings.json" cfg.settings;
+  settingsFile = json.generate "antigravity-settings.json";
 
   wrapper = pkgs.writeTextFile {
     name = "antigravity-cli-sandbox";
@@ -110,7 +106,13 @@ let
         ) links
       )}
       export AGY_CLI_DISABLE_AUTO_UPDATE=1
-      ${lib.optionalString (cfg.settings != { }) "set -- --settings ${settingsFile} \"$@\""}
+      if [ "''${GEMINI_API_KEY-}" = sandbox-placeholder ]; then
+        set -- --settings ${settingsFile ({ modelProvider = "gemini"; } // cfg.settings)} "$@"
+      ${lib.optionalString (cfg.settings != { }) ''
+        else
+          set -- --settings ${settingsFile cfg.settings} "$@"
+      ''}
+      fi
       exec -a "$0" ${lib.getExe cfg.package} "$@"
     '';
   };

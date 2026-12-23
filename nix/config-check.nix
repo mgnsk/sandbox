@@ -31,6 +31,8 @@ runCommand "sandbox-config-check" { nativeBuildInputs = [ jq ]; } ''
     and (.guards.wayland.defaultGlobals | index("xdg_wm_base") != null)
     and (.guards.wayland.defaultGlobals | index("wl_data_device_manager") == null)
     and .default.claudeApiKeyCommand == null
+    and .default.geminiApiKeyCommand == "op read op://v/gemini/key"
+    and .profiles[0].geminiApiKeyCommand == "op read op://v/gemini/work"
     and ([.profiles[] | {name, paths, claudeApiKeyCommand}]
          == [{name: "work", paths: ["~/work"], claudeApiKeyCommand: "op read op://v/claude/key"}])
   ' ${config}

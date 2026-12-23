@@ -396,6 +396,15 @@ func (l *launcher) startGuards(ctx context.Context, g *guards, a *bwrapArgs, pro
 			return err
 		}
 	}
+	if command := prof.GeminiAPIKeyCommand; command != "" {
+		key, err := l.runTokenCommand(ctx, "guards.geminiApiKey.tokenCommand", command)
+		if err != nil {
+			return err
+		}
+		if err := g.geminiAPI(ctx, a, key); err != nil {
+			return err
+		}
+	}
 	if err := g.caBundle(a, l.runtimeDir); err != nil {
 		return err
 	}

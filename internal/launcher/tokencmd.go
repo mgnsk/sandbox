@@ -16,7 +16,7 @@ import (
 
 // tokenCommands are shell commands run on the host at each start, each
 // printing a token for an API guard; a Claude API key command puts Claude
-// Code on that key. They come from the user's config (a profile's, or the
+// Code on that key, a Gemini one the Antigravity CLI. They come from the user's config (a profile's, or the
 // top level's: trusted, run as they are) or from the project - a user's
 // .sandbox.yml over its flake.nix - and those run only once approved on
 // the terminal (see approve). The user's config's win.
@@ -25,6 +25,7 @@ type tokenCommands struct {
 	// By host[:port].
 	ForgejoTokenCommands map[string]string `json:"forgejoTokenCommands,omitempty"`
 	ClaudeAPIKeyCommand  string            `json:"claudeApiKeyCommand,omitempty"`
+	GeminiAPIKeyCommand  string            `json:"geminiApiKeyCommand,omitempty"`
 }
 
 // over is t with base's command wherever t has none: per guard, and per
@@ -35,6 +36,9 @@ func (t tokenCommands) over(base tokenCommands) tokenCommands {
 	}
 	if t.ClaudeAPIKeyCommand == "" {
 		t.ClaudeAPIKeyCommand = base.ClaudeAPIKeyCommand
+	}
+	if t.GeminiAPIKeyCommand == "" {
+		t.GeminiAPIKeyCommand = base.GeminiAPIKeyCommand
 	}
 	if len(base.ForgejoTokenCommands) > 0 {
 		all := maps.Clone(base.ForgejoTokenCommands)
@@ -52,6 +56,9 @@ func (t tokenCommands) without(over tokenCommands) tokenCommands {
 	}
 	if over.ClaudeAPIKeyCommand != "" {
 		t.ClaudeAPIKeyCommand = ""
+	}
+	if over.GeminiAPIKeyCommand != "" {
+		t.GeminiAPIKeyCommand = ""
 	}
 	t.ForgejoTokenCommands = maps.Clone(t.ForgejoTokenCommands)
 	maps.DeleteFunc(t.ForgejoTokenCommands, func(host, _ string) bool {
@@ -71,6 +78,7 @@ func (t *tokenCommands) check() error {
 	t.ForgejoTokenCommands = hosts
 	t.GitHubTokenCommand = strings.TrimSpace(t.GitHubTokenCommand)
 	t.ClaudeAPIKeyCommand = strings.TrimSpace(t.ClaudeAPIKeyCommand)
+	t.GeminiAPIKeyCommand = strings.TrimSpace(t.GeminiAPIKeyCommand)
 	for host, c := range hosts {
 		if hosts[host] = strings.TrimSpace(c); hosts[host] == "" {
 			return fmt.Errorf("guards.forgejo.tokenCommands.%q is empty", host)
@@ -79,7 +87,8 @@ func (t *tokenCommands) check() error {
 			return err
 		}
 	}
-	return errors.Join(checkCommand(t.GitHubTokenCommand), checkCommand(t.ClaudeAPIKeyCommand))
+	return errors.Join(checkCommand(t.GitHubTokenCommand), checkCommand(t.ClaudeAPIKeyCommand),
+		checkCommand(t.GeminiAPIKeyCommand))
 }
 
 // checkCommand refuses a command that wouldn't show on the terminal as it
