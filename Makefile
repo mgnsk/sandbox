@@ -8,7 +8,7 @@ SYSTEM = $(eval SYSTEM := $$(shell nix eval --raw --impure --expr builtins.curre
 RUN ?=
 
 NIX_FILES := flake.nix nix/*.nix nix/modules/*.nix nix/fixtures/*.nix demo/*/*.nix
-SHELL_FILES := demo/entrypoint.sh nix/modules/claude-hooks/*.sh nix/etc/bashrc nix/etc/profile
+SHELL_FILES := demo/entrypoint.sh nix/modules/agent-hooks/*.sh nix/etc/bashrc nix/etc/profile
 
 BIN := .build/go/bin
 
@@ -28,7 +28,7 @@ SANDBOX_BIN = $$(nix build --no-link --print-out-paths .\#checks.$(SYSTEM).defau
 # and lint. The real-sandbox tests need a host with
 # unprivileged user namespaces; inside a sandbox they skip.
 test: ## Nix checks, all Go tests (RUN=filter) and lint
-	nix build --no-link .#checks.$(SYSTEM).modules .#checks.$(SYSTEM).config .#checks.$(SYSTEM).options
+	nix build --no-link .#checks.$(SYSTEM).modules .#checks.$(SYSTEM).config .#checks.$(SYSTEM).agy .#checks.$(SYSTEM).options
 	SANDBOX_BIN=$(SANDBOX_BIN) $(DEV) go test $(if $(RUN),-run '$(RUN)') ./...
 	$(if $(RUN),,$(MAKE) lint)
 

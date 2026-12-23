@@ -26,13 +26,21 @@
       # tools flake:
       #   packages.sandbox = sandbox.lib.mkSandbox { inherit pkgs; modules = [ ./sandbox ]; };
       # pkgs must allow what's unfree among the packages (claude-code,
-      # vscode). The options are in OPTIONS.md.
+      # antigravity-cli, vscode). The options are in OPTIONS.md.
       lib = { inherit mkSandbox; };
 
       checks = forAllSystems (pkgs: {
         tests = pkgs.callPackage ./nix/tests.nix { };
         modules = pkgs.callPackage ./nix/modules-check.nix { inherit evalSandbox; };
         config = pkgs.callPackage ./nix/config-check.nix { inherit evalSandbox; };
+        # The one check that runs the real agy, which is unfree.
+        agy = import ./nix/agy-check.nix {
+          inherit evalSandbox;
+          pkgs = import nixpkgs {
+            inherit (pkgs.stdenv.hostPlatform) system;
+            config.allowUnfreePredicate = p: lib.getName p == "antigravity-cli";
+          };
+        };
         options = pkgs.callPackage ./nix/options-doc.nix { };
         default = mkSandbox { inherit pkgs; };
       });
