@@ -379,6 +379,7 @@ func TestChecks(t *testing.T) {
 		"/nix":              "it contains /nix",
 		"/bin":              "it contains /bin",
 		"/usr":              "it contains /usr",
+		"/usr/bin":          "it contains /usr/bin",
 		"/lib":              "it contains /lib",
 		"/lib64":            "it contains /lib64",
 	} {

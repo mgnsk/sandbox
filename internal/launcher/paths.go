@@ -85,7 +85,7 @@ func checkCwd(cwd, home string) error {
 // session bus, an ssh agent, the launcher's own guards).
 var systemDirs = []string{
 	"/tmp", "/var/tmp", "/dev/shm", "/run", "/nix", "/etc", "/proc", "/sys", "/dev",
-	"/bin", "/usr", "/lib", "/lib64",
+	"/bin", "/usr", "/usr/bin", "/lib", "/lib64",
 }
 
 // checkSystem refuses a cwd that is or contains a system or temp
@@ -95,8 +95,11 @@ func checkSystem(cwd, runtimeDir string) error {
 		return fmt.Errorf("refusing to run in %s, it is host state in $XDG_RUNTIME_DIR", cwd)
 	}
 	for _, dir := range append([]string{runtimeDir, os.TempDir()}, systemDirs...) {
-		if dir = realpath(dir); within(dir, cwd) {
+		if within(dir, cwd) {
 			return fmt.Errorf("refusing to run in %s, it contains %s", cwd, dir)
+		}
+		if real := realpath(dir); real != dir && within(real, cwd) {
+			return fmt.Errorf("refusing to run in %s, it contains %s", cwd, real)
 		}
 	}
 	return nil
