@@ -17,7 +17,7 @@ buildGoModule {
     ];
   };
   # After a go.mod or go.sum change: make vendor-hash.
-  vendorHash = "sha256-Hsg8LobTSCrADUngutPbkvEwFwrlghCWVh4ka+s2Byk=";
+  vendorHash = "sha256-cqLbtgqNkOhvtvpMLhHt1UnFXH4jb+2+fYdm7sHonvM=";
   subPackages = [ "cmd/sandbox-bin" ];
   # The tests are a check of their own, see tests.nix.
   doCheck = false;
